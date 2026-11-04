@@ -30,10 +30,11 @@ class StudioSendPartsTest : StudioDatabaseTestBase() {
     @Test
     fun anyFailedPartPreventsLaterSuccessFromClaimingWholeMessageSent() {
         val id = sending(2)
-        assertEquals(SendStatus.FAILED, repository.recordSendPart(id, 1, false, "RADIO_OFF"))
+        assertEquals(SendStatus.UNKNOWN, repository.recordSendPart(id, 1, false, "RADIO_OFF"))
         reopen()
-        assertEquals(SendStatus.FAILED, repository.recordSendPart(id, 0, true))
+        assertEquals(SendStatus.UNKNOWN, repository.recordSendPart(id, 0, true))
         assertEquals("RADIO_OFF", repository.getSendClaim(id)?.error)
+        assertNull(repository.claimDraftForSend(id, "retry", "retry", 3))
     }
 
     @Test
