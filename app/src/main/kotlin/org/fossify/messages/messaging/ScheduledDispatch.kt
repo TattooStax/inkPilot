@@ -29,8 +29,11 @@ private fun Context.dispatchScheduledPrepared(snapshot: Message, requireDue: Boo
             val current = messagesDB.get(key) ?: return@claimPrepared null
             if (requireDue && current.millis() > nowMillis()) {
                 rejection = "This scheduled message is not due yet."
-                runCatching { rearm(current) }.onFailure {
+                runCatching { rearm(current) }.onSuccess {
+                    journal.clearAlarmIssue(key)
+                }.onFailure {
                     rearmFailed = true
+                    journal.markAlarmIssue(key)
                     rejection = "The edited alarm could not be re-armed. Open the scheduled message to review it."
                 }
                 return@claimPrepared null

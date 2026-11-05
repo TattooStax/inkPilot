@@ -31,9 +31,17 @@ fun Context.scheduleMessage(message: Message) {
  * The post callback must use the raw AlarmManager operation, not open this journal. */
 internal fun Context.rearmQueued(snapshot: Message, post: (Message) -> Unit): Boolean =
     ScheduledVerdicts(this).use { journal ->
-        journal.editQueued(listOf(snapshot.key())) {
-            messagesDB.get(snapshot.key())?.let(post)
+        var posted = false
+        val queued = journal.editQueued(listOf(snapshot.key())) {
+            messagesDB.get(snapshot.key())?.let { current ->
+                posted = runCatching { post(current) }.onSuccess {
+                    journal.clearAlarmIssue(current.key())
+                }.onFailure {
+                    journal.markAlarmIssue(current.key())
+                }.isSuccess
+            }
         }
+        queued && posted
     }
 
 /** Caller already holds the queued journal claim lock while repairing an early, stale alarm. */

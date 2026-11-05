@@ -28,13 +28,18 @@ fun Context.queueScheduled(message: Message, previousKey: MessageKey? = null,
                 if (previousKey != null && previousKey != message.key())
                     runCatching { cancelScheduleSendPendingIntent(previousKey) }
             })
+            if (result == ScheduledQueueResult.POST_FAILED) journal.markAlarmIssue(message.key())
+            else journal.clearAlarmIssue(message.key())
+            if (previousKey != null && previousKey != message.key()) journal.clearAlarmIssue(previousKey)
         }
         if (editable) result else ScheduledQueueResult.CLAIMED
     }
 
 fun Context.scheduledStatus(key: MessageKey): String = ScheduledVerdicts(this).use { journal ->
     when (journal.state(key)) {
-        "QUEUED" -> "Scheduled. Edit, send now, or cancel."
+        "QUEUED" -> if (journal.needsAlarmRearm(key))
+            "Alarm not confirmed. Open this scheduled message to review or change its time."
+            else "Scheduled. Edit, send now, or cancel."
         "FAILED" -> "Carrier rejected all parts. Review the conversation before composing again."
         "CONFIRMED" -> "Carrier confirmed all parts."
         else -> "Send status unknown or pending. Check the conversation; do not resend automatically."
