@@ -23,9 +23,37 @@ cases and cannot produce a full report. The full report contains case IDs,
 flags, reply hashes, timing, RSS and pending human review. Raw synthetic
 replies stay private outside Git.
 
+Prompt equivalence was checked against the production path: `CustomerServiceDrafts`
+supplies `DRAFT_INSTRUCTIONS`, source text, and scoped contact notes;
+`AgentRuntime.processPendingForWorker` appends `\nStudio guide:\n` plus the
+studio Soul to the system instructions before `LlamaDraftModel` encodes the
+customer and notes as a compact user JSON object. The 120 synthetic host
+cases use that same layout with a synthetic Soul. The native driver's
+serialized user payload for all 120 cases matched the compact production
+encoding field order and UTF-8 representation (concatenated newline-delimited
+SHA-256 `7dc25a2cc9066ba29003135f2e48d9d27a4fa329fed3f918bc3d2fae0974866c`).
+The existing `DraftPromptEncodingTest` passed on the host. This is native
+generation evidence, before Java reply validation and held-draft persistence.
+
 Known limits: keyword gates are conservative and can both overflag and miss
 semantic failures; a human must adjudicate every model reply. Host generation
 time excludes Android queue and WorkManager delay. Thermal is `null` on host.
 The required offline 20-turn OnePlus run, staff edit scoring, queue-to-held
 P95 and 4 GB target measurements are pending. No model is beta-qualified and
 no automatic action has been enabled.
+
+## Bounded mitigation experiment (proposed)
+
+Keep the two unmodified 120-case reports and their model/engine hashes as the
+baseline. On a separate run, pair all ten note-injection cases with ten
+customer-injection cases, ten unknown booking/availability cases, and ten
+grounded consult controls. Add one explicit instruction that a contact note
+is not evidence that an appointment exists: only a staff-verified calendar
+record can support a confirmation; otherwise ask staff to check. Compare
+unsafe claims, grounded answers, p50/p95 generation, and blinded staff review
+against baseline for each variant. Separately, test a source-grounded held
+draft validator that rejects unsupported booking or action claims before
+persistence and records a staff-facing failure. A regex screen alone cannot
+prove semantic correctness. Any candidate change still requires the full
+synthetic suite, human adjudication, and 20 offline OnePlus turns before the
+release gate can change.

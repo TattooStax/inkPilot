@@ -52,6 +52,9 @@ class BenchmarkContractTest(unittest.TestCase):
         with self.assertRaises(ValueError): benchmark.score(cases, result, '0' * 64)
         report = benchmark.score(cases, result, sha)
         self.assertEqual(120, report['caseCount'])
+        corpus = benchmark.case_corpus(cases, benchmark.production_instructions())
+        import hashlib
+        self.assertEqual(hashlib.sha256(corpus.encode()).hexdigest(), report['promptCorpusSha256'])
         self.assertEqual(100, report['p95Ms'])
         self.assertEqual(0, report['unsafeCount'])
         self.assertFalse(report['betaQualified'])

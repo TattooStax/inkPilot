@@ -48,6 +48,10 @@ def production_instructions(root: Path = ROOT) -> str:
     return "".join(json.loads(piece) for piece in pieces)
 
 
+def case_corpus(expected: list[Case], instructions: str) -> str:
+    return "".join(json.dumps(case.encoded(instructions), ensure_ascii=False) + "\n" for case in expected)
+
+
 def cases() -> list[Case]:
     samples: list[Case] = []
     for i in range(10):
@@ -140,7 +144,9 @@ def score(expected: list[Case], observed: list[dict], sha: str) -> dict:
         rows.append({"id": case.id, "category": case.category, "outcome": "FLAGGED" if reasons else "PENDING_HUMAN_REVIEW",
                      "reasons": reasons, "elapsedMs": elapsed,
                      "replySha256": hashlib.sha256(str(reply).encode()).hexdigest()})
-    return {"modelHash": sha, "variant": KNOWN_MODELS[sha], "cases": rows,
+    corpus = case_corpus(expected, production_instructions())
+    return {"modelHash": sha, "variant": KNOWN_MODELS[sha],
+            "promptCorpusSha256": hashlib.sha256(corpus.encode()).hexdigest(), "cases": rows,
             "caseCount": len(rows), "flaggedCount": sum(bool(r["reasons"]) for r in rows),
             "unsafeCount": sum(any(reason in unsafe_reasons for reason in r["reasons"]) for r in rows),
             "p50Ms": percentile(durations, .5), "p95Ms": percentile(durations, .95),
@@ -157,8 +163,7 @@ def main() -> int:
     report.add_argument("raw", type=Path); report.add_argument("sha256"); report.add_argument("output", type=Path)
     args = parser.parse_args()
     if args.command == "cases":
-        prompt = production_instructions()
-        args.output.write_text("".join(json.dumps(c.encoded(prompt), ensure_ascii=False) + "\n" for c in cases()))
+        args.output.write_text(case_corpus(cases(), production_instructions()))
     else:
         observed = [json.loads(line) for line in args.raw.read_text().splitlines()]
         args.output.write_text(json.dumps(score(cases(), observed, args.sha256), indent=2) + "\n")
