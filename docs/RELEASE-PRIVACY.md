@@ -64,3 +64,14 @@ No customer phone number, message, photo, model prompt or call recording belongs
 in public evidence. Use synthetic fixtures and redacted screenshots/logs. AI
 cellular call audio is outside this text release. See `DEVICE-ACCEPTANCE.md` for
 the required physical test and `RELEASE-EVIDENCE.json` for remaining gates.
+
+## Static analysis debt
+
+The app's Detekt report currently has 731 unsuppressed findings (783 weighted),
+mostly `MagicNumber` and `MaxLineLength` in inherited and new UI/data code.
+`app/detekt-debt.jsonl` records their exact source fingerprints; the build runs
+Detekt and fails on any new or increased finding through
+`scripts/check-detekt-debt.py`. Resolved findings may disappear from the report.
+This is an interim debt ratchet, not a claim that Detekt has no findings. The
+in-shell adapter has a distinct class and filename so inherited suppressions
+cannot hide its findings. The high-complexity paths still require refactoring.
