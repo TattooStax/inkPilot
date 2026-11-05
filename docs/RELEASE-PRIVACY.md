@@ -32,7 +32,8 @@ backup/restore and SMS/Phone role rollback path. Shell Settings can save a
 plaintext, user-selected Studio ZIP containing database rows and retained
 reference originals with per-entry SHA-256. The manifest is written last and
 unreadable originals or an app lock stop the export; a provider may leave an
-incomplete document if deletion fails. This is an export-only format: it excludes
+incomplete document if deletion fails. A content-free cleanup notice persists
+until staff acknowledge it after unlocking, with no URI or customer data saved. This is an export-only format: it excludes
 native SMS/MMS, app preferences and model weights, and has no tested import.
 It does not clear the physical restore gate.
 

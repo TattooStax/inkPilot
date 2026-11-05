@@ -144,8 +144,9 @@ app disables Android cloud backup. Shell Settings offers a user-initiated,
 plaintext Studio ZIP export with a versioned table/image manifest and SHA-256
 entries; it includes retained originals even without album membership. It does
 not include native SMS/MMS, app settings or model weights, and there is no
-supported import/restore yet. A lock during export stops it; discard any
-incomplete document if its provider cannot delete it. Do not treat this phone
+supported import/restore yet. A lock during export stops it; if a document
+provider cannot delete an incomplete file, a generic cleanup warning persists
+until staff acknowledge it after unlock. Remove the file from its chosen location. Do not treat this phone
 or the ZIP as a complete business archive or use the export to justify a
 destructive signer change.
 A tested provider plus Studio export/restore and role rollback remains a beta

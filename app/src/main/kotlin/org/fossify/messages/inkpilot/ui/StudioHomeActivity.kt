@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -24,6 +25,7 @@ import org.fossify.messages.R
 import org.fossify.messages.BuildConfig
 import org.fossify.commons.extensions.appLockManager
 import org.fossify.commons.extensions.appLaunched
+import org.fossify.messages.inkpilot.data.StudioArchiveCleanupNotice
 import org.fossify.messages.inkpilot.data.StudioArchiveExporter
 import org.fossify.messages.inkpilot.data.StudioRepository
 import org.fossify.messages.inkpilot.studio.StudioPanels
@@ -44,23 +46,23 @@ class StudioHomeActivity : AppCompatActivity() {
     private val tab get() = navigator.selectedTab
     private var smsObserver: SmsRefreshObserver? = null
     private var attachmentThread = 0L
+    private var cleanupDialog: AlertDialog? = null
+    private var closing = false
     private val appLock by lazy { StudioAppLock(this) }
     private val studioArchiveDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-        when (StudioArchiveHandoff.handle(uri, appLockManager.isLocked(),
-            discard = { DocumentsContract.deleteDocument(contentResolver, it) },
+        StudioArchiveHandoff.handle(uri, appLockManager.isLocked(),
+            discard = { selected ->
+                StudioArchiveCleanupNotice(this).recordIfDeletionFails {
+                    DocumentsContract.deleteDocument(contentResolver, selected)
+                }
+            },
             start = { selected ->
                 work.load({ StudioArchiveExporter(applicationContext, repository).export(selected) {
                     !appLockManager.isLocked()
-                } }) { summary ->
+                } }, failed = { showExportCleanupWarning() }) { summary ->
                     StudioUi.error(this, "Studio archive saved: ${summary.tables} tables and ${summary.originals} originals.")
                 }
-            })) {
-            StudioArchiveHandoff.Outcome.LOCKED_DISCARDED ->
-                StudioUi.error(this, "Unlock inkPilot and choose export again.")
-            StudioArchiveHandoff.Outcome.LOCKED_UNDELETED ->
-                StudioUi.error(this, "Unlock inkPilot and remove the incomplete document before retrying.")
-            else -> Unit
-        }
+            })
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -225,6 +227,28 @@ class StudioHomeActivity : AppCompatActivity() {
         if (!appLockManager.isLocked()) studioArchiveDocument.launch("InkPilot-Studio.zip")
     }
 
+    private fun showExportCleanupWarning() {
+        if (closing || isFinishing || isDestroyed || appLockManager.isLocked() ||
+            !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) ||
+            cleanupDialog?.isShowing == true) return
+        val notice = StudioArchiveCleanupNotice(this)
+        val generation = notice.pendingGenerationIfUnlocked(true) ?: return
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Studio export needs cleanup")
+            .setMessage("An incomplete plaintext Studio export may remain in the location you chose. " +
+                "Remove the incomplete file before exporting again.")
+            .setPositiveButton("Got it") { _, _ ->
+                notice.acknowledgeIfUnlocked(!appLockManager.isLocked(), generation)
+            }.setCancelable(false).create()
+        cleanupDialog = dialog
+        dialog.setOnDismissListener {
+            cleanupDialog = null
+            if (!closing && !isFinishing && !isDestroyed && !appLockManager.isLocked() &&
+                notice.pendingGenerationIfUnlocked(true)?.let { it != generation } == true) showExportCleanupWarning()
+        }
+        dialog.show()
+    }
+
     private fun pickAttachment(threadId: Long) {
         attachmentThread = threadId
         startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -273,7 +297,11 @@ class StudioHomeActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (appLock.onResume()) { refreshPanels(); smsObserver?.start() }
+        if (appLock.onResume()) {
+            refreshPanels()
+            smsObserver?.start()
+            window.decorView.post { showExportCleanupWarning() }
+        }
         else { canvas.removeAllViews(); smsObserver?.stop() }
     }
     override fun onPause() { smsObserver?.stop(); super.onPause() }
@@ -316,6 +344,8 @@ class StudioHomeActivity : AppCompatActivity() {
         render()
     }
     override fun onDestroy() {
+        closing = true
+        cleanupDialog?.dismiss()
         smsObserver?.stop()
         executor.execute { repository.close() }
         executor.shutdown()
