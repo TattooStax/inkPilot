@@ -48,6 +48,7 @@ run_class org.fossify.messages.inkpilot.ui.StudioArchiveHandoffTest
 run_class org.fossify.messages.inkpilot.data.ScheduledVerdictTest
 run_class org.fossify.messages.inkpilot.data.ScheduledQueueTest
 run_class org.fossify.messages.inkpilot.data.ScheduledIdentityLifecycleTest
+run_class org.fossify.messages.inkpilot.data.ScheduledAlarmIssueMigrationTest
 run_class org.fossify.messages.inkpilot.data.StudioCrossThreadAttentionTest
 run_class org.fossify.messages.inkpilot.data.StudioContactIdentityTest
 run_class org.fossify.messages.inkpilot.data.ThreadDraftLookupTest
