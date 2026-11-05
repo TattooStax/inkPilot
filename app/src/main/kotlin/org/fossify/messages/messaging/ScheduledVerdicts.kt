@@ -58,9 +58,11 @@ class ScheduledVerdicts(context: Context) : SQLiteOpenHelper(context, "scheduled
         val db = writableDatabase
         db.beginTransaction()
         try {
-            val count = db.rawQuery("SELECT parts FROM claims WHERE identity = ?", arrayOf(key.alarmIdentity())).use {
+            val (count, priorState) = db.rawQuery(
+                "SELECT parts, state FROM claims WHERE identity = ?", arrayOf(key.alarmIdentity())
+            ).use {
                 if (!it.moveToFirst()) return
-                it.getInt(0)
+                it.getInt(0) to it.getString(1)
             }
             if (part !in 0 until count) return
             db.insertWithOnConflict("parts", null, ContentValues().apply {
@@ -69,7 +71,7 @@ class ScheduledVerdicts(context: Context) : SQLiteOpenHelper(context, "scheduled
             val outcomes = db.rawQuery("SELECT outcome FROM parts WHERE identity = ?", arrayOf(key.alarmIdentity())).use {
                 buildList { while (it.moveToNext()) add(it.getInt(0)) }
             }
-            val state = partVerdict(outcomes, count)
+            val state = if (priorState == "UNKNOWN") "UNKNOWN" else partVerdict(outcomes, count)
             db.execSQL("UPDATE claims SET state = ? WHERE identity = ?", arrayOf(state, key.alarmIdentity()))
             db.setTransactionSuccessful()
         } finally { db.endTransaction() }
