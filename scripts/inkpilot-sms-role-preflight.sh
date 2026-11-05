@@ -23,16 +23,25 @@ fi
 # survive an install/role transition and override it on a disposable emulator.
 # Wait briefly for the platform's asynchronous role grant, then clear only
 # that contradictory package override. Missing UID allowance still fails.
+uid_allowed() {
+  printf '%s\n' "$1" | grep -Eq '^Uid mode: WRITE_SMS: allow([;[:space:]]|$)'
+}
+package_mode() {
+  printf '%s\n' "$1" | sed -nE 's/^WRITE_SMS: ([A-Za-z_]+).*/\1/p' | head -n 1
+}
 for attempt in {1..20}; do
   ops=$(adb -s "$serial" shell appops get "$package" WRITE_SMS | tr -d '\r')
-  if printf '%s\n' "$ops" | grep -Eq '(^Uid mode:.*WRITE_SMS: allow([;[:space:]]|$)|^WRITE_SMS: allow$)'; then
-    if printf '%s\n' "$ops" | grep -Eq '^WRITE_SMS: ignore([;[:space:]]|$)'; then
+  if uid_allowed "$ops"; then
+    mode=$(package_mode "$ops")
+    if [[ $mode == ignore ]]; then
       adb -s "$serial" shell appops set "$package" WRITE_SMS default
       ops=$(adb -s "$serial" shell appops get "$package" WRITE_SMS | tr -d '\r')
+      mode=$(package_mode "$ops")
     fi
-    if ! printf '%s\n' "$ops" | grep -Eq '^WRITE_SMS: ignore([;[:space:]]|$)' &&
-       printf '%s\n' "$ops" | grep -Eq '(^Uid mode:.*WRITE_SMS: allow([;[:space:]]|$)|^WRITE_SMS: allow$)'; then
-      exit 0
+    if uid_allowed "$ops"; then
+      case "$mode" in
+        ''|allow|default) exit 0 ;;
+      esac
     fi
   fi
   sleep 0.25

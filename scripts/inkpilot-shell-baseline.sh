@@ -4,6 +4,8 @@ shopt -s nullglob
 
 # Disposable hosted emulator only; keep the first-launch fixture first.
 serial=emulator-5554
+[[ $(adb -s "$serial" get-state | tr -d '\r') == device ]]
+[[ $(adb -s "$serial" shell getprop ro.kernel.qemu | tr -d '\r') == 1 ]] || { echo 'Shell baseline requires a disposable emulator' >&2; exit 2; }
 package=app.inkpilot.android.debug
 apks=(app/build/outputs/apk/foss/debug/*.apk)
 test "${#apks[@]}" -eq 1

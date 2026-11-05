@@ -2,6 +2,10 @@
 set -euo pipefail
 
 model_path="${1:?Usage: inkpilot-device-run.sh verified-model.gguf}"
+serial=emulator-5554
+[[ $(adb -s "$serial" get-state | tr -d '\r') == device ]]
+[[ $(adb -s "$serial" shell getprop ro.kernel.qemu | tr -d '\r') == 1 ]] || { echo 'Device proof requires a disposable emulator' >&2; exit 2; }
+export ANDROID_SERIAL="$serial"
 package=app.inkpilot.android.debug
 runner="$package.test/androidx.test.runner.AndroidJUnitRunner"
 smoke=org.fossify.messages.inkpilot.smoke.LocalLoopSmokeTest

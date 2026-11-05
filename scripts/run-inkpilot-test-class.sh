@@ -20,6 +20,7 @@ if [[ ${#apks[@]} -ne 1 || ${#tests[@]} -ne 1 ]]; then
   exit 2
 fi
 [[ $(adb -s "$serial" get-state) == device ]]
+[[ $(adb -s "$serial" shell getprop ro.kernel.qemu | tr -d '\r') == 1 ]] || { echo 'Test runner requires a disposable emulator' >&2; exit 2; }
 adb -s "$serial" install -r "${apks[0]}"
 adb -s "$serial" install -r "${tests[0]}"
 scripts/inkpilot-sms-role-preflight.sh "$serial" app.inkpilot.android.debug

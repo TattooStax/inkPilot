@@ -30,7 +30,8 @@ with open(os.environ['ADB_LOG'], 'a') as log:
     log.write(json.dumps(sys.argv[1:]) + '\\n')
 if os.environ.get('ADB_FAIL_COMMAND') in sys.argv[3:]: sys.exit(1)
 if sys.argv[3:] == ['get-state']: print('device')
-if sys.argv[3:] == ['shell', 'getprop', 'ro.kernel.qemu']: print('1')
+if sys.argv[3:] == ['shell', 'getprop', 'ro.kernel.qemu']:
+    print(os.environ.get('FAKE_QEMU', '1'))
 if sys.argv[3:] == ['shell', 'cmd', 'role', 'get-role-holders', '--user', '0', 'android.app.role.SMS']:
     print('app.inkpilot.android.debug')
 if sys.argv[3:] == ['shell', 'appops', 'get', 'app.inkpilot.android.debug', 'WRITE_SMS']:
@@ -75,6 +76,7 @@ if 'instrument' in sys.argv:
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertEqual([
             ['-s', 'emulator-5554', 'get-state'],
+            ['-s', 'emulator-5554', 'shell', 'getprop', 'ro.kernel.qemu'],
             ['-s', 'emulator-5554', 'install', '-r', str(self.app.relative_to(self.root))],
             ['-s', 'emulator-5554', 'install', '-r', str(self.tests.relative_to(self.root))],
             ['-s', 'emulator-5554', 'get-state'],
@@ -84,6 +86,11 @@ if 'instrument' in sys.argv:
             ['-s', 'emulator-5554', 'shell', 'am', 'instrument', '-w', '-e', 'class',
              'a.b.Test', 'app.inkpilot.android.debug.test/androidx.test.runner.AndroidJUnitRunner'],
         ], self.calls())
+
+    def test_spoofed_emulator_serial_never_installs_on_physical_device(self):
+        self.env['FAKE_QEMU'] = '0'
+        self.assertNotEqual(0, self.run_runner('emulator-5554', 'a.b.Test').returncode)
+        self.assertFalse(any('install' in call or 'instrument' in call for call in self.calls()))
 
     def test_transport_or_install_failure_stops_before_instrumentation(self):
         for command in ('get-state', 'install'):

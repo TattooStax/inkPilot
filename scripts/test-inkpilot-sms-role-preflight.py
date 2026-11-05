@@ -21,9 +21,10 @@ elif args == ['shell', 'getprop', 'ro.kernel.qemu']:
 elif args == ['shell', 'cmd', 'role', 'get-role-holders', '--user', '0', 'android.app.role.SMS']:
     print(os.environ.get('FAKE_ROLE', 'app.inkpilot.android.debug'))
 elif args == ['shell', 'appops', 'get', 'app.inkpilot.android.debug', 'WRITE_SMS']:
-    print('Uid mode: WRITE_SMS: ' + os.environ.get('FAKE_UID_MODE', 'allow'))
-    if state.read_text() == 'ignore':
-        print('WRITE_SMS: ignore; time=+1s ago')
+    if os.environ.get('FAKE_UID_MODE', 'allow') != 'missing':
+        print('Uid mode: WRITE_SMS: ' + os.environ.get('FAKE_UID_MODE', 'allow'))
+    if state.read_text() != 'none':
+        print('WRITE_SMS: ' + state.read_text() + '; time=+1s ago')
 elif args == ['shell', 'appops', 'set', 'app.inkpilot.android.debug', 'WRITE_SMS', 'default']:
     state.write_text('default')
 else:
@@ -47,14 +48,22 @@ def probe(initial, **overrides):
         return run, state.read_text()
 
 
-normal, state = probe('default')
-assert normal.returncode == 0 and state == 'default', normal.stderr
+normal, state = probe('none')
+assert normal.returncode == 0 and state == 'none', normal.stderr
+for permitted_mode in ('allow', 'default'):
+    permitted, state = probe(permitted_mode)
+    assert permitted.returncode == 0 and state == permitted_mode, permitted.stderr
 stale, state = probe('ignore')
 assert stale.returncode == 0 and state == 'default', stale.stderr
 wrong_role, state = probe('ignore', FAKE_ROLE='com.google.android.apps.messaging')
 assert wrong_role.returncode == 1 and state == 'ignore', wrong_role.stderr
-missing_uid, state = probe('ignore', FAKE_UID_MODE='ignore')
-assert missing_uid.returncode == 1 and state == 'ignore', missing_uid.stderr
+missing_uid, state = probe('allow', FAKE_UID_MODE='missing')
+assert missing_uid.returncode == 1 and state == 'allow', missing_uid.stderr
+denied_uid, state = probe('allow', FAKE_UID_MODE='ignore')
+assert denied_uid.returncode == 1 and state == 'allow', denied_uid.stderr
+for denied_mode in ('errored', 'foreground'):
+    denied, state = probe(denied_mode)
+    assert denied.returncode == 1 and state == denied_mode, denied.stderr
 physical, state = probe('ignore', FAKE_QEMU='0')
 assert physical.returncode == 2 and state == 'ignore', physical.stderr
-print('PASS SMS role preflight: normal, stale override, wrong role, missing UID grant, non-emulator')
+print('PASS SMS role preflight: normal, stale override, wrong role, missing/denied UID, forbidden package modes, non-emulator')
