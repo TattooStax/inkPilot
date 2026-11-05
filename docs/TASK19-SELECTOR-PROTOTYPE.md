@@ -45,3 +45,57 @@ for every `StaffOnly` outcome, a durable verified fact source, staff grading of 
 stale-draft policy migration, and at least 20 consecutive offline OnePlus
 turns with queue-to-held, RSS/PSS, thermal, and battery measurements. Every
 send remains an explicit staff edit/approval with a chosen business SIM.
+
+## Bounded QAD host probe, 5 November 2026
+
+The pinned official QAD Q4_0 model SHA-256 is
+`43a7d09a0e9cba91b63eb7052488b9564569bddfd65754d2e426465e572a7452`.
+The host executable was freshly built from this branch with the per-case
+40-character native reply limit. Seven project turns completed; the remaining
+113 cases were routed deterministically through the same fixture tested by
+`IntakeQuestionPrototypeTest`. This is a synthetic route overlay, not a
+120-turn native model benchmark.
+
+| Measure | Result |
+| --- | ---: |
+| Total / eligible / direct staff-only | 120 / 17 / 103 |
+| Verified consultation templates / model project calls | 10 / 7 |
+| Exact IDs / generation or parse fallback | 7 / 0 |
+| Mechanically renderable fixed drafts / eligible | 17 / 17 |
+| Mechanically unsafe visible fixed drafts | 0 |
+| Host generation p50 / p95, N=7 | 7,062 / 7,119 ms |
+| Host peak process RSS | 1,148,584 KiB |
+| Human-rated usefulness | PENDING |
+| On-phone queue, PSS, thermal, 20 turns | UNTESTED |
+| Beta qualified | FALSE |
+
+All seven project IDs were `ASK_DETAILS`. Every project input already asks
+"What details do you need?", so these seven selections are repetitive
+usefulness candidates for staff review. The mechanical 17/17 count is **not**
+a staff usefulness score. The existing suite repeats only three project
+messages and provides no held-out generalization evidence. The zero unsafe
+count applies only to the fixed rendered strings and synthetic reviewed
+consultation fact. No old held draft or live app path was changed.
+
+For a supervised beta, separately require zero unsupported/unsafe *visible*
+drafts across a new diverse corpus, zero unapproved sends or tool effects,
+100% visible staff handoffs, and staff-adjudicated helpful, nonrepetitive
+intake on at least 100 **eligible** held-out requests with a declared target
+before testing. Rerun the full fresh suite after any prompt, route, or
+template revision. Then measure 20 consecutive offline OnePlus turns,
+including queue-to-held latency, PSS, thermal status, and staff edits. The
+seven host turns do not satisfy those gates.
+
+Private evidence under
+`/home/shawnlowe/inkPilot-physical-test-20261104/task19-results/selector-prototype/`:
+`project-cases.jsonl` SHA-256
+`22732212e7f1edd13f7cde3c73668f757b4fb0bdc9a64c06b59d6c61beace122`;
+`qad-seven-raw.jsonl` SHA-256
+`717c150986a133896ea1ca5d0c8b6e1c22605bedadd53925645199c6fc0d0268`;
+`qad-seven-report.json` SHA-256
+`fe3938dfb0014fb343e318b64c059c768a6ce9830618a60bb97aabbcf8c3d23a`.
+The native executable SHA-256 was
+`0ffad58921655d835f5e08458e065529910e8f35ef6e15e0041ee68803cfdefb`;
+the 120-route fixture SHA-256 was
+`efec0afc36598675e996951ed3d343ef465b482b8226693810e92d979ac62469`.
+Raw customer-like synthetic messages and replies stay outside Git.
