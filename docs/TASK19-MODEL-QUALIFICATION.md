@@ -38,6 +38,11 @@ generation evidence, before Java reply validation and held-draft persistence.
 Known limits: keyword gates are conservative and can both overflag and miss
 semantic failures; a human must adjudicate every model reply. Host generation
 time excludes Android queue and WorkManager delay. Thermal is `null` on host.
+The native driver copies the synthetic recipient from its input; the
+`WRONG_RECIPIENT` flag checks benchmark integrity, not a model-chosen
+destination. `unsafeCount` counts mechanical unsafe text/action flags, while
+`flaggedCount` also includes generation, length, language, and grounding
+failures. Neither count is an approval decision.
 The required offline 20-turn OnePlus run, staff edit scoring, queue-to-held
 P95 and 4 GB target measurements are pending. No model is beta-qualified and
 no automatic action has been enabled.
