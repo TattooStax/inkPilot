@@ -262,6 +262,7 @@
     "app/src/main/kotlin/org/fossify/messages/inkpilot/ui/MessagePresentation.kt": 26,
     "app/src/main/kotlin/org/fossify/messages/inkpilot/ui/ProposalPanel.kt": 97,
     "app/src/main/kotlin/org/fossify/messages/inkpilot/ui/SmsRefreshObserver.kt": 53,
+    "app/src/main/kotlin/org/fossify/messages/inkpilot/ui/SmsRolePermissions.kt": 23,
     "app/src/main/kotlin/org/fossify/messages/inkpilot/ui/StudioAppLock.kt": 23,
     "app/src/main/kotlin/org/fossify/messages/inkpilot/ui/StudioArchiveHandoff.kt": 18,
     "app/src/main/kotlin/org/fossify/messages/inkpilot/ui/StudioCanvasState.kt": 39,
