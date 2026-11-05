@@ -17,8 +17,10 @@ abstract class SendStatusReceiver : BroadcastReceiver() {
         val pending = goAsync()
         ensureBackgroundThread {
             try {
-                updateAppDatabase(context, intent, resultCode)
-                updateAndroidDatabase(context, intent, resultCode)
+                finishSendStatusCallback(
+                    updateNative = { updateAndroidDatabase(context, intent, resultCode) },
+                    updateApp = { updateAppDatabase(context, intent, resultCode) },
+                )
             } finally { pending.finish() }
         }
     }
@@ -34,4 +36,10 @@ abstract class SendStatusReceiver : BroadcastReceiver() {
 
         const val NO_ERROR_CODE = -1
     }
+}
+
+/** The app cache and scheduled journal must observe the native callback result. */
+internal fun finishSendStatusCallback(updateNative: () -> Unit, updateApp: () -> Unit) {
+    updateNative()
+    updateApp()
 }

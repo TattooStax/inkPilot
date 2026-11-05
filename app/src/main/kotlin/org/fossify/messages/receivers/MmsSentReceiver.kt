@@ -46,9 +46,10 @@ class MmsSentReceiver : SendStatusReceiver() {
 
         val providerUpdated = updateAndVerifyMmsRow(context, uri, values, messageBox)
         reconcileComposerMmsCallback(context, intent, receiverResultCode, providerUpdated)
+        context.recordScheduledCallback(intent, receiverResultCode == Activity.RESULT_OK, providerUpdated)
 
         // In case of resent message, delete original to prevent duplication
-        if (originalResentMessageId != -1L && receiverResultCode == Activity.RESULT_OK) {
+        if (originalResentMessageId != -1L && receiverResultCode == Activity.RESULT_OK && providerUpdated) {
             context.deleteMessage(originalResentMessageId, true)
         }
 
@@ -59,7 +60,6 @@ class MmsSentReceiver : SendStatusReceiver() {
     }
 
     override fun updateAppDatabase(context: Context, intent: Intent, receiverResultCode: Int) {
-        context.recordScheduledCallback(intent, receiverResultCode == Activity.RESULT_OK)
         refreshMessages()
         refreshConversations()
     }

@@ -95,14 +95,23 @@ data class ScheduledCallback(val key: MessageKey, val offset: Int = 0) {
     }
 }
 
-fun Context.recordScheduledCallback(intent: Intent, success: Boolean) {
+/** Unverified native MMS callbacks are unknown, even when the carrier callback says OK. */
+internal fun applyScheduledCallbackVerdict(
+    nativeRowVerified: Boolean, success: Boolean, record: (Boolean) -> Unit, unknown: () -> Unit,
+) {
+    if (nativeRowVerified) record(success) else unknown()
+}
+
+fun Context.recordScheduledCallback(intent: Intent, success: Boolean, nativeRowVerified: Boolean = true) {
     val identity = intent.getStringExtra("scheduled_identity") ?: return
     val key = Intent().setData(android.net.Uri.parse(identity)).scheduledKey() ?: return
     val part = intent.getIntExtra("scheduled_part", -1)
     val confirmed = ScheduledVerdicts(this).use {
-        it.record(key, part, success)
+        applyScheduledCallbackVerdict(nativeRowVerified, success,
+            record = { accepted -> it.record(key, part, accepted) },
+            unknown = { it.unknown(key) })
         it.state(key) == "CONFIRMED"
     }
     // Journal commit precedes cleanup, so a crash cannot make an unknown send disappear.
-    if (confirmed) messagesDB.delete(key)
+    if (nativeRowVerified && confirmed) messagesDB.delete(key)
 }
