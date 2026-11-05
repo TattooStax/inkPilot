@@ -6,11 +6,11 @@ if [[ $# -lt 2 || $# -gt 3 ]]; then
   exit 2
 fi
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+[[ -f "$1" && ! -L "$1" ]] || { echo 'Model must be an existing regular file' >&2; exit 2; }
 model=$(realpath "$1")
 out=$(realpath -m "$2")
 count=${3:-120}
 [[ $count =~ ^[0-9]+$ && $count -ge 1 && $count -le 120 ]] || { echo 'COUNT must be 1..120' >&2; exit 2; }
-[[ -f "$model" && ! -L "$model" ]] || { echo 'Model must be an existing regular file' >&2; exit 2; }
 [[ "$out" != "$root" && "$out" != "$root/"* ]] || { echo 'Raw replies must stay outside the Git worktree' >&2; exit 2; }
 sha=$(sha256sum "$model" | cut -d' ' -f1)
 python3 - "$root" "$sha" <<'PY'

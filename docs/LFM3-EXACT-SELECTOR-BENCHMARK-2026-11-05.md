@@ -34,7 +34,9 @@ scripts/inkpilot-exact-selector-benchmark.sh /path/to/pinned/LFM3-1.7B-QAD-Q4_0.
 The wrapper verifies the model digest against the audited QAD and Q4
 inventory, prevents output inside the worktree, hashes the generated input,
 native executable and redacted report, and rejects missing or reordered
-observations. It never downloads a model. To use a previously built native
+observations. The synthetic recipient is copied by the driver rather than
+chosen by the model, so recipient integrity is not an agent destination test.
+The wrapper never downloads a model. To use a previously built native
 qualification executable, supply `INKPILOT_BENCH_BIN`. It is the same
 `model_qualification.cpp` executable as the earlier free-text suite.
 
