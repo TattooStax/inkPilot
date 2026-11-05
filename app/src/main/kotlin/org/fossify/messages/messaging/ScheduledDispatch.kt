@@ -7,14 +7,34 @@ import org.fossify.messages.extensions.messagesDB
 import org.fossify.messages.helpers.SmsRole
 import org.fossify.messages.helpers.refreshMessages
 import org.fossify.messages.models.Message
+import org.fossify.messages.inkpilot.runtime.AgentSettings
 
-/** Reload and commit the claim before handoff. Never dispatch a stale editor/alarm snapshot. */
-fun Context.dispatchScheduled(snapshot: Message): DispatchOutcome {
+/** Manual "send now" claims the current row regardless of its scheduled date. */
+fun Context.dispatchScheduled(snapshot: Message): DispatchOutcome =
+    dispatchScheduledPrepared(snapshot, requireDue = false, nowMillis = { 0L }) {}
+
+/** An old alarm from an edited row can fire before the new due time. Re-arm under the
+ * same journal transaction that serializes edits and dispatch claims. */
+internal fun Context.dispatchScheduledAlarm(snapshot: Message, nowMillis: () -> Long = { System.currentTimeMillis() },
+    rearm: (Message) -> Unit = { postScheduledAlarm(it) }): DispatchOutcome =
+    dispatchScheduledPrepared(snapshot, requireDue = true, nowMillis = nowMillis, rearm = rearm)
+
+private fun Context.dispatchScheduledPrepared(snapshot: Message, requireDue: Boolean, nowMillis: () -> Long,
+    rearm: (Message) -> Unit): DispatchOutcome {
     val key = snapshot.key()
     ScheduledVerdicts(this).use { journal ->
         var rejection = "This send is already claimed. Check the conversation before sending again."
+        var rearmFailed = false
         val message = journal.claimPrepared(key) {
             val current = messagesDB.get(key) ?: return@claimPrepared null
+            if (requireDue && current.millis() > nowMillis()) {
+                rejection = "This scheduled message is not due yet."
+                runCatching { rearm(current) }.onFailure {
+                    rearmFailed = true
+                    rejection = "The edited alarm could not be re-armed. Open the scheduled message to review it."
+                }
+                return@claimPrepared null
+            }
             val addresses = current.participants.getAddresses().distinct()
             val attachments = current.attachment?.attachments.orEmpty()
             val problem = if (!current.isMMS && addresses.size != 1) SMS_GROUP_REFUSAL else
@@ -30,7 +50,10 @@ fun Context.dispatchScheduled(snapshot: Message): DispatchOutcome {
             val parts = if (current.isMMS) maxOf(1, attachments.size)
                 else getSmsManager(current.subscriptionId).divideMessage(current.body).size * addresses.size
             current to parts
-        } ?: return DispatchOutcome.Rejected(rejection)
+        } ?: run {
+            if (rearmFailed) runCatching { AgentSettings(this).recordStatus(rejection) }
+            return DispatchOutcome.Rejected(rejection)
+        }
         val attachments = message.attachment?.attachments.orEmpty()
         val addresses = message.participants.getAddresses().distinct()
         val settings = getSendMessageSettings().apply { subscriptionId = message.subscriptionId }

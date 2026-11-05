@@ -29,6 +29,59 @@ class ScheduledQueueTest {
             assertEquals(row, context.messagesDB.get(row.key()))
         } finally { context.messagesDB.delete(row.key()) }
     }
+    @Test fun oldAlarmAfterDurableSameKeyEditRearmsLatestDateWithoutDispatchClaim() {
+        val now = System.currentTimeMillis()
+        val oldDue = now + 2 * 60_000L
+        val newDue = now + 10 * 60_000L
+        val row = message().copy(date = (oldDue / 1000L).toInt())
+        val edited = row.copy(body = "revised human text", date = (newDue / 1000L).toInt())
+        try {
+            assertEquals(ScheduledQueueResult.QUEUED, context.queueScheduled(row) { })
+            // Simulate death after Room committed the edit and before AlarmManager replaced
+            // the old trigger. The old alarm still names this typed key.
+            assertEquals(ScheduledQueueResult.POST_FAILED, context.queueScheduled(edited, row.key()) {
+                error("synthetic crash before the new alarm is posted")
+            })
+            val rearmed = mutableListOf<Message>()
+            val outcome = context.dispatchScheduledAlarm(row, { oldDue + 1000L }) { rearmed += it }
+            assertTrue(outcome is DispatchOutcome.Rejected)
+            assertEquals(listOf(edited), rearmed)
+            assertEquals(edited, context.messagesDB.get(row.key()))
+            ScheduledVerdicts(context).use { assertEquals("QUEUED", it.state(row.key())) }
+        } finally { context.messagesDB.delete(row.key()) }
+    }
+
+    @Test fun staleStartupSnapshotPostsTheCurrentEditedRow() {
+        val now = System.currentTimeMillis()
+        val row = message().copy(date = ((now + 600_000L) / 1000L).toInt())
+        val edited = row.copy(body = "new staff wording", date = ((now + 120_000L) / 1000L).toInt())
+        try {
+            context.queueScheduled(row) { }
+            context.queueScheduled(edited, row.key()) { }
+            var posted: Message? = null
+            assertTrue(context.rearmQueued(row) { posted = it })
+            assertEquals(edited, posted)
+            assertEquals(edited, context.messagesDB.get(row.key()))
+        } finally { context.messagesDB.delete(row.key()) }
+    }
+
+    @Test fun failedRepairOfEarlyOldAlarmLeavesEditedRowQueuedAndUnclaimed() {
+        val now = System.currentTimeMillis()
+        val row = message().copy(date = ((now + 60_000L) / 1000L).toInt())
+        val edited = row.copy(date = ((now + 600_000L) / 1000L).toInt())
+        try {
+            context.queueScheduled(row) { }
+            context.queueScheduled(edited, row.key()) { }
+            val outcome = context.dispatchScheduledAlarm(row, { now + 61_000L }) {
+                error("synthetic alarm permission loss")
+            }
+            assertTrue(outcome is DispatchOutcome.Rejected)
+            assertTrue((outcome as DispatchOutcome.Rejected).reason.contains("could not be re-armed"))
+            assertEquals(edited, context.messagesDB.get(row.key()))
+            ScheduledVerdicts(context).use { assertEquals("QUEUED", it.state(row.key())) }
+        } finally { context.messagesDB.delete(row.key()) }
+    }
+
     @Test fun claimedUnknownEditCannotOverwriteOriginalOrPostAlarm() {
         val row = message()
         try {

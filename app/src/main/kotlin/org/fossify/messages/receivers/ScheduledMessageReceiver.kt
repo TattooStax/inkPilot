@@ -1,7 +1,7 @@
 package org.fossify.messages.receivers
 
 import org.fossify.messages.messaging.resolveScheduledAlarm
-import org.fossify.messages.messaging.dispatchScheduled
+import org.fossify.messages.messaging.dispatchScheduledAlarm
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -38,6 +38,6 @@ class ScheduledMessageReceiver : BroadcastReceiver() {
 
     private fun handleIntent(context: Context, intent: Intent) {
         val message = context.resolveScheduledAlarm(intent) ?: return
-        context.dispatchScheduled(message)
+        context.dispatchScheduledAlarm(message)
     }
 }

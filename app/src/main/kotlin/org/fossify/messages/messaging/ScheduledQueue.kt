@@ -13,16 +13,23 @@ internal fun persistThenPost(persist: () -> Boolean, post: () -> Unit): Schedule
 }
 
 fun Context.queueScheduled(message: Message, previousKey: MessageKey? = null,
-    post: (Message) -> Unit = { scheduleMessage(it) }): ScheduledQueueResult =
+    post: (Message) -> Unit = { postScheduledAlarm(it) }): ScheduledQueueResult =
     ScheduledVerdicts(this).use { journal ->
-        persistThenPost(persist = {
-            journal.editQueued(listOfNotNull(previousKey, message.key())) {
+        var result = ScheduledQueueResult.CLAIMED
+        // Keep the Room replacement and AlarmManager post serialized with timer claims
+        // and startup re-arms for this key. Neither side effect is atomic with this DB:
+        // a process crash still leaves the Room row for startup/old-alarm recovery.
+        val editable = journal.editQueued(listOfNotNull(previousKey, message.key())) {
+            result = persistThenPost(persist = {
                 messagesDB.replaceScheduled(message, previousKey)
-            }
-        }, post = {
-            if (previousKey != null && previousKey != message.key()) cancelScheduleSendPendingIntent(previousKey)
-            post(message)
-        })
+                true
+            }, post = {
+                post(message)
+                if (previousKey != null && previousKey != message.key())
+                    runCatching { cancelScheduleSendPendingIntent(previousKey) }
+            })
+        }
+        if (editable) result else ScheduledQueueResult.CLAIMED
     }
 
 fun Context.scheduledStatus(key: MessageKey): String = ScheduledVerdicts(this).use { journal ->

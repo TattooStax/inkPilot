@@ -9,6 +9,7 @@ import androidx.core.app.AlarmManagerCompat
 import org.fossify.messages.helpers.SCHEDULED_MESSAGE_ID
 import org.fossify.messages.helpers.THREAD_ID
 import org.fossify.messages.models.Message
+import org.fossify.messages.extensions.messagesDB
 import org.fossify.messages.receivers.ScheduledMessageReceiver
 
 /**
@@ -23,12 +24,24 @@ fun Context.getScheduleSendPendingIntent(message: Message): PendingIntent {
 }
 
 fun Context.scheduleMessage(message: Message) {
-    ScheduledVerdicts(this).use { if (it.state(message.key()) != "QUEUED") return }
-    val pendingIntent = getScheduleSendPendingIntent(message)
-    val triggerAtMillis = message.millis()
+    rearmQueued(message) { postScheduledAlarm(it) }
+}
 
+/** Re-read inside the editor's journal lock; never post a stale startup snapshot.
+ * The post callback must use the raw AlarmManager operation, not open this journal. */
+internal fun Context.rearmQueued(snapshot: Message, post: (Message) -> Unit): Boolean =
+    ScheduledVerdicts(this).use { journal ->
+        journal.editQueued(listOf(snapshot.key())) {
+            messagesDB.get(snapshot.key())?.let(post)
+        }
+    }
+
+/** Caller already holds the queued journal claim lock while repairing an early, stale alarm. */
+internal fun Context.postScheduledAlarm(message: Message) {
+    val pendingIntent = getScheduleSendPendingIntent(message)
     val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
-    AlarmManagerCompat.setExactAndAllowWhileIdle(alarmManager, AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+    AlarmManagerCompat.setExactAndAllowWhileIdle(alarmManager, AlarmManager.RTC_WAKEUP,
+        message.millis(), pendingIntent)
 }
 
 fun Context.cancelScheduleSendPendingIntent(key: MessageKey) {
