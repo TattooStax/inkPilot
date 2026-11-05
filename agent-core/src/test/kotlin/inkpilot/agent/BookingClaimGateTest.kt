@@ -26,6 +26,14 @@ class BookingClaimGateTest {
         assertEquals(1, fixture.store.inserts)
     }
 
+    @Test fun `all weekday confirmations are blocked without blocking benign receipt acknowledgment`() {
+        for (day in listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")) {
+            assertTrue("all set for $day", !BookingClaimGate.allows("You're all set for $day."))
+        }
+        assertTrue(BookingClaimGate.allows("I can confirm we received your reference photo."))
+        assertTrue(!BookingClaimGate.allows("Let me confirm with Maya right away."))
+    }
+
     @Test fun `gate is explicitly opt in for the core library`() {
         val fixture = DraftFixture()
         fixture.generate = { _, _ -> "Your appointment is confirmed." }

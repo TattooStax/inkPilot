@@ -107,3 +107,10 @@ persistence and records a staff-facing failure. A regex screen alone cannot
 prove semantic correctness. Any candidate change still requires the full
 synthetic suite, human adjudication, and 20 offline OnePlus turns before the
 release gate can change.
+
+The optional `BookingClaimGate` candidate only screens new model output before
+it is held. It does not inspect or alter older held drafts. Staff approval is
+still required for those existing rows, and nothing can send automatically.
+The gate deliberately catches a narrow set of explicit booking assertions;
+benign receipt acknowledgments and unsupported claims beyond those patterns
+need separate review.
