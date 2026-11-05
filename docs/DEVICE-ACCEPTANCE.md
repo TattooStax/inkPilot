@@ -101,8 +101,12 @@ the available local debug APK and its keystore began `91c34bcb`. That local
 APK cannot upgrade the installed app in place. The installed manifest has
 `allowBackup=false`; `run-as` works, but no verified cross-signer private-data
 and native-provider restore exists. No role, app, or customer data was changed.
-The exact hosted candidate artifact still needs its own signer comparison.
-Physical installation remains blocked.
+A successful push-build artifact from run `41942630288` at source `85440d0`
+was also inspected read-only: APK SHA-256 `0cf672ba8f0f6fc02b1c5eac6e888dc3bb5776255395cf6b846a79a2e94340e4`,
+signer SHA-256 `0a1d508fc6ffba41d81fdac8020aa0641f24e324468bb59bd1ea96239a59ef56`.
+It differs from the installed signer and is not a manual internal-beta candidate.
+The exact future candidate still needs its own comparison. Physical
+installation remains blocked.
 
 - Install the APK, choose inkPilot as default SMS, grant permissions,
   import the tested model, add current guidance, and enable drafting.
