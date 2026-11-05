@@ -181,9 +181,10 @@ internal class StudioArchiveExporter(private val context: Context, private val r
         check(unlocked()) { "Studio export stopped because inkPilot is locked." }
     }
 
-    private fun MessageDigest.hex() = digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    private fun MessageDigest.hex() = digest().joinToString("") { "%02x".format(it.toInt() and BYTE_MASK) }
 
     companion object {
+        private const val BYTE_MASK = 0xff
         private const val ZIP_COMPRESSION_LEVEL = 1
         private const val COPY_BUFFER_BYTES = 32 * 1024
         private const val MAX_BLOB_BYTES = 64 * 1024 * 1024
