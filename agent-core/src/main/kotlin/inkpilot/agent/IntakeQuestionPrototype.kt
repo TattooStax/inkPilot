@@ -87,6 +87,9 @@ object IntakeQuestionPrototype {
         return IntakeProposal.Template(requireNotNull(questions[id]), id, null)
     }
 
-    fun parseId(output: String): IntakeQuestionId? =
-        IntakeQuestionId.entries.firstOrNull { it.name == output.trim() }
+    fun parseId(output: String): IntakeQuestionId? {
+        val finalText = output.trim()
+        if (finalText.length !in 1..40) return null
+        return IntakeQuestionId.entries.firstOrNull { it.name == finalText }
+    }
 }

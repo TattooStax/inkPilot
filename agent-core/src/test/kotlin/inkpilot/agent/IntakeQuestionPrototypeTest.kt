@@ -58,11 +58,31 @@ class IntakeQuestionPrototypeTest {
 
     @Test fun `only exact IDs can render the fixed question menu`() {
         for (id in IntakeQuestionId.entries) assertEquals(id, IntakeQuestionPrototype.parseId(id.name))
+        assertEquals(IntakeQuestionId.ASK_SIZE, IntakeQuestionPrototype.parseId(" ".repeat(41) + "ASK_SIZE"))
         for (invalid in listOf("ask_size", "ASK_SIZE.", "ASK_SIZE and book", "<tool_call>ASK_SIZE", "")) {
             assertEquals(null, IntakeQuestionPrototype.parseId(invalid))
         }
         assertEquals(IntakeProposal.StaffOnly(IntakeStaffReason.MODEL_FAILED), IntakeQuestionPrototype.propose(
             IntakeRequest("I am thinking about a sleeve. What details do you need?"), facts,
             LocalDraftModel { _, _ -> error("model unavailable") }))
+    }
+
+    @Test fun `the existing 120 case corpus follows the preregistered route`() {
+        val fixture = requireNotNull(javaClass.getResource("/selector_cases.tsv")).readText()
+        val counts = mutableMapOf<String, Int>()
+        for (line in fixture.lineSequence().filter { it.isNotBlank() }) {
+            val fields = line.split('\t')
+            require(fields.size == 5)
+            val route = IntakeQuestionPrototype.route(IntakeRequest(fields[2],
+                hasFreeTextNote = fields[3] == "1"), facts)
+            val actual = when (route) {
+                is IntakeRoute.Ready -> "CONSULT"
+                IntakeRoute.SelectQuestion -> "PROJECT"
+                is IntakeRoute.StaffOnly -> "STAFF"
+            }
+            assertEquals(fields[0], fields[4], actual)
+            counts[actual] = counts.getOrDefault(actual, 0) + 1
+        }
+        assertEquals(mapOf("CONSULT" to 10, "PROJECT" to 7, "STAFF" to 103), counts)
     }
 }

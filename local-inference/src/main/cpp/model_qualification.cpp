@@ -13,7 +13,6 @@ int main(int argc, char ** argv) {
         return 2;
     }
     std::string line;
-    const inkpilot::Limits limits{2048, 256, 800, 120000, 4};
     while (std::getline(std::cin, line)) {
         try {
             const auto input = nlohmann::json::parse(line);
@@ -22,8 +21,11 @@ int main(int argc, char ** argv) {
             const auto message = input.at("message").get<std::string>();
             const auto notes = input.at("notes");
             const auto instructions = input.at("instructions").get<std::string>();
+            const int reply_characters = input.value("reply_characters", 800);
+            const inkpilot::Limits limits{2048, 256, reply_characters, 120000, 4};
             if (!notes.is_array() || notes.size() > 12 || message.size() > 16000 ||
-                instructions.size() > 32000 || id.empty() || id.size() > 80) return 3;
+                instructions.size() > 32000 || reply_characters < 1 || reply_characters > 4000 ||
+                id.empty() || id.size() > 80) return 3;
             nlohmann::json user = {{"customer_message", message}, {"staff_approved_contact_notes", notes}};
             nlohmann::json result = {{"id", id}, {"recipient", recipient}};
             const auto started = std::chrono::steady_clock::now();
