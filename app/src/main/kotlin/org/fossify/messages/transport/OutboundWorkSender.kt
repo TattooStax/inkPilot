@@ -98,27 +98,53 @@ private fun Context.sendGuardedOutboundWork(
         if (!opened) {
             return synchronousFailure(credential, work, TransportOutcome.UNKNOWN_ERROR)
         }
+        var radioAttempted = false
         val dispatched = subscription.dispatchIfCurrent { pinnedId ->
-            val pinnedManager = getSmsManager(pinnedId)
-            if (parts.size == 1) {
-                val sentIntent = outboundSentResultIntent(credential, work.sourceId, 0, 1)
-                @Suppress("DEPRECATION")
-                pinnedManager.sendTextMessage(destination, null, work.body, sentIntent, null)
-            } else {
-                val sentIntents = ArrayList(
-                    parts.indices.map { outboundSentResultIntent(credential, work.sourceId, it, parts.size) }
-                )
-                @Suppress("DEPRECATION")
-                pinnedManager.sendMultipartTextMessage(destination, null, parts, sentIntents, null)
-            }
+            radioAttempted = submitBridgePartsIfEligible(pinnedId, credential, work, destination, parts)
         }
-        if (!dispatched) return synchronousFailure(credential, work, TransportOutcome.ERROR_SENDING_MESSAGE)
+        if (!dispatched || !radioAttempted) {
+            return synchronousFailure(credential, work, TransportOutcome.ERROR_SENDING_MESSAGE)
+        }
         OutboundWorkSendResult.Submitted
     } catch (e: SmsException) {
         synchronousFailure(credential, work, e.errorCode)
     } catch (e: Exception) {
         synchronousFailure(credential, work, TransportOutcome.UNKNOWN_ERROR)
     }
+}
+
+/**
+ * A final posture/role check after callback intents and SIM validation, directly
+ * before radio submission. A skipped handoff uses the existing failure filing;
+ * the claimed source never reopens for automatic retry.
+ */
+private fun Context.submitBridgePartsIfEligible(
+    pinnedId: Int,
+    credential: DeviceCredential,
+    work: OutboundWork,
+    destination: String,
+    parts: ArrayList<String>
+): Boolean {
+    val manager = getSmsManager(pinnedId)
+    val sentIntents = ArrayList(
+        parts.indices.map { outboundSentResultIntent(credential, work.sourceId, it, parts.size) }
+    )
+    return bridgeDispatchIfEligible({ canUseCompanionBridge() }) {
+        if (parts.size == 1) {
+            @Suppress("DEPRECATION")
+            manager.sendTextMessage(destination, null, work.body, sentIntents[0], null)
+        } else {
+            @Suppress("DEPRECATION")
+            manager.sendMultipartTextMessage(destination, null, parts, sentIntents, null)
+        }
+    }
+}
+
+/** Evaluate the current role at the last boundary, never run radio work on denial. */
+internal fun bridgeDispatchIfEligible(canUse: () -> Boolean, submit: () -> Unit): Boolean {
+    if (!canUse()) return false
+    submit()
+    return true
 }
 
 /**
