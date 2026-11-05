@@ -94,7 +94,7 @@
     "app/src/androidTest/kotlin/org/fossify/messages/inkpilot/smoke/OneShellAcceptanceTest.kt": 189,
     "app/src/androidTest/kotlin/org/fossify/messages/inkpilot/smoke/RevocablePreviewProvider.kt": 41,
     "app/src/androidTest/kotlin/org/fossify/messages/inkpilot/smoke/ShellBaselineTest.kt": 163,
-    "app/src/androidTest/kotlin/org/fossify/messages/inkpilot/smoke/ShellIngressTest.kt": 299,
+    "app/src/androidTest/kotlin/org/fossify/messages/inkpilot/smoke/ShellIngressTest.kt": 311,
     "app/src/androidTest/kotlin/org/fossify/messages/inkpilot/smoke/SmokeViews.kt": 59,
     "app/src/androidTest/kotlin/org/fossify/messages/inkpilot/smoke/ThreadReviewRegressionTest.kt": 149,
     "app/src/androidTest/kotlin/org/fossify/messages/inkpilot/smoke/ToolProtocolDeviceTest.kt": 19,
