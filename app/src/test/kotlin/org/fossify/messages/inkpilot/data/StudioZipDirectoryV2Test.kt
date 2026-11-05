@@ -25,7 +25,7 @@ class StudioZipDirectoryV2Test {
             bytes.size.toLong() to crc.value
         }
         val zipBytes = output.toByteArray()
-        StudioZipDirectoryV2.verify(zipBytes, observed)
+        StudioZipDirectoryV2.verify(zipBytes, zipBytes.size, observed)
         val changed = zipBytes.clone()
         val end = changed.size - 22
         val central = (changed[end + 16].toInt() and 0xff) or
@@ -33,6 +33,6 @@ class StudioZipDirectoryV2Test {
             ((changed[end + 18].toInt() and 0xff) shl 16) or
             ((changed[end + 19].toInt() and 0xff) shl 24)
         changed[central + 46] = 'x'.code.toByte()
-        assertNotNull(runCatching { StudioZipDirectoryV2.verify(changed, observed) }.exceptionOrNull())
+        assertNotNull(runCatching { StudioZipDirectoryV2.verify(changed, changed.size, observed) }.exceptionOrNull())
     }
 }

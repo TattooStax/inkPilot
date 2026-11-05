@@ -38,20 +38,36 @@ and nonce prefix are generated with `SecureRandom` for each archive.
 ## Dry-run bounds and scope
 
 The verifier stages authenticated ZIP bytes **in memory only**: at most
-256 MiB encrypted plaintext, 512 MiB total decompressed entries, 128 MiB
-per data entry, 1 MiB manifest, 96 MiB per JSONL row, and 2,048 entries.
-It checks the final ZIP directory, rejects duplicate or unsafe paths,
+32 MiB ZIP plaintext, 64 MiB total decompressed entries, 16 MiB per data
+entry, 1 MiB manifest, 8 MiB per JSONL row, and 256 entries. It uses the
+bounded backing buffer directly, avoiding a second full ZIP copy. It checks
+the final ZIP directory, rejects duplicate or unsafe paths,
 requires the manifest last, and compares every entry's byte count, SHA-256,
 table row count and columns to the manifest. Only `studio/tables/*.jsonl`
-and `studio/images/*` entries are accepted. It requires Studio schema v6.
-The report contains only schema, table row counts, original count and bytes;
-it never returns contact or image contents.
+and `studio/images/*` entries are accepted. It requires Studio schema v7 and
+compares the full business table set and ordered columns against a fresh
+in-memory production schema; SQLite-owned tables are excluded and an optional
+platform locale table is checked separately. Archived SQL is never executed.
+A v6 archive fails clearly until a separate migration path is tested.
+The v2 manifest also authenticates SQLite AUTOINCREMENT high-water marks,
+including IDs whose rows were deleted. The verifier checks their table names;
+the staging rehearsal rejects a sequence below a retained row ID and checks
+readback after applying the high-water marks.
 
-These fixed memory limits deliberately exclude larger archives. This dry-run
-is a first security slice, not a general-purpose restore parser. Before any
-customer use, replace memory staging with a bounded private streaming design
-that cannot leave plaintext after a process crash; validate domain relations,
-schema migrations and rollback against disposable installs.
+An internal import rehearsal decodes all verified v7 rows into a fresh
+**in-memory** Studio database built by production schema code. It checks
+constraints, integrity, row counts, exact typed SQLite values after each
+insert, and retained-original bytes, then destroys the database and wipes
+staged image buffers. Operational send records and provider IDs remain inert
+inside that disposable database; the report counts items needing later
+reconciliation. No file or production database is replaced.
+The report contains only counts, digests and schema metadata, never contact
+or image contents.
+
+These fixed memory limits deliberately exclude larger archives. This is a
+security and format slice, not a general-purpose restore parser. Before any
+customer use, build a bounded staging design for larger archives, a durable
+operational quarantine, and fault-injected atomic live cutover/rollback tests.
 
 ## Still missing for a full recovery
 

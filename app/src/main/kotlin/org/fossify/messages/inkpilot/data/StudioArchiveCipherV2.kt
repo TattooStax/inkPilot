@@ -29,7 +29,7 @@ internal object StudioArchiveCipherV2 {
     private const val TAG_BITS = 128
     private const val TAG_BYTES = 16
     private const val CHUNK_BYTES = 64 * 1024
-    private const val MAX_PLAINTEXT_BYTES = 256L * 1024 * 1024
+    private const val MAX_PLAINTEXT_BYTES = 32L * 1024 * 1024
     private const val MIN_PASSPHRASE_CHARS = 12
     private const val HEADER_INT_FIELDS = 3
     private const val FINAL_RECORD = 1

@@ -3,6 +3,7 @@ package org.fossify.messages.inkpilot.data
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -51,6 +52,21 @@ class StudioArchiveCipherV2Test {
         assertNotNull(runCatching {
             StudioArchiveCipherV2.open(ByteArrayInputStream(partial.toByteArray()), secret) { _, _ -> }
         }.exceptionOrNull())
+    }
+
+    @Test fun producerRejectsOversizedArchiveBeforeACompleteFooter() {
+        val discard = object : java.io.OutputStream() {
+            override fun write(value: Int) = Unit
+            override fun write(bytes: ByteArray, off: Int, len: Int) = Unit
+        }
+        val chunk = ByteArray(64 * 1024)
+        val failure = runCatching {
+            StudioArchiveCipherV2.seal(discard, secret) { sink ->
+                repeat(513) { sink.write(chunk) }
+            }
+        }.exceptionOrNull()
+        assertNotNull(failure)
+        assertTrue(failure!!.message.orEmpty().contains("size limit"))
     }
 
     private fun sealed(bytes: ByteArray): ByteArray {

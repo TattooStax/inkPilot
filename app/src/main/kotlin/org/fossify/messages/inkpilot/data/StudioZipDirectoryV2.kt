@@ -24,7 +24,7 @@ internal object StudioZipDirectoryV2 {
     private const val DEFLATE_METHOD = 8
     private const val DESCRIPTOR_FLAG = 8
     private const val ENCRYPTED_FLAG = 1
-    private const val MAX_COMPRESSED_BYTES = 256L * 1024 * 1024
+    private const val MAX_COMPRESSED_BYTES = 32L * 1024 * 1024
     private const val BYTE_MASK = 0xff
     private const val HIGH_BYTE = 1
     private const val WORD_BYTES = 2
@@ -58,8 +58,9 @@ internal object StudioZipDirectoryV2 {
     private const val DESCRIPTOR_COMPRESSED = 8
     private const val DESCRIPTOR_UNCOMPRESSED = 12
 
-    fun verify(bytes: ByteArray, entries: Map<String, Pair<Long, Long>>) {
-        val end = bytes.size - END_BYTES
+    fun verify(bytes: ByteArray, length: Int, entries: Map<String, Pair<Long, Long>>) {
+        require(length in 0..bytes.size) { "Invalid staged ZIP length." }
+        val end = length - END_BYTES
         val directoryStart = directoryStart(bytes, end, entries.size)
         var position = directoryStart
         var expectedLocal = 0L

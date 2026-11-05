@@ -66,6 +66,7 @@ internal class StudioArchiveExporter(private val context: Context, private val r
         requireUnlocked(unlocked)
         val entries = JSONArray()
         val tableDescriptions = JSONArray()
+        var sequences = JSONArray()
         var tableCount = 0
         var imageNames = emptyList<String>()
         var schemaVersion = 0
@@ -98,6 +99,7 @@ internal class StudioArchiveExporter(private val context: Context, private val r
                     buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
                 }
                 check(imageNames.size == imageNames.toSet().size) { "Duplicate original filename." }
+                if (!plaintext) sequences = readSequences(db)
                 db.setTransactionSuccessful()
             } finally {
                 db.endTransaction()
@@ -119,6 +121,7 @@ internal class StudioArchiveExporter(private val context: Context, private val r
                 .put("tables", tableDescriptions)
                 .put("entries", entries)
                 .put("originalCount", originalCount)
+            if (!plaintext) manifest.put("sequences", sequences)
             zip.putNextEntry(ZipEntry("manifest.json"))
             zip.write((manifest.toString() + "\n").toByteArray(Charsets.UTF_8))
             zip.closeEntry()
@@ -126,6 +129,14 @@ internal class StudioArchiveExporter(private val context: Context, private val r
         requireUnlocked(unlocked)
         return Summary(tableCount, originalCount)
     }
+
+    private fun readSequences(db: SQLiteDatabase): JSONArray =
+        db.rawQuery("SELECT name, seq FROM sqlite_sequence ORDER BY name", null).use { cursor ->
+            JSONArray().apply {
+                while (cursor.moveToNext()) put(JSONObject()
+                    .put("table", cursor.getString(0)).put("seq", cursor.getLong(1).toString()))
+            }
+        }
 
     private fun writeTable(zip: ZipOutputStream, db: SQLiteDatabase, table: String, columns: JSONArray,
                            unlocked: () -> Boolean): Entry {

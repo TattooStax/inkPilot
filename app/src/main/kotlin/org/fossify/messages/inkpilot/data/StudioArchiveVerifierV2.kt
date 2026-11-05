@@ -1,5 +1,6 @@
 package org.fossify.messages.inkpilot.data
 
+import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -19,6 +20,7 @@ internal object StudioArchiveVerifierV2 {
         val tableRows: Map<String, Long>,
         val originals: Int,
         val snapshotBytes: Long,
+        val sequences: Map<String, Long>,
     )
 
     private data class Observed(val bytes: Long, val sha256: String, val rows: Long?, val width: Int?)
@@ -27,42 +29,46 @@ internal object StudioArchiveVerifierV2 {
     private val digestPattern = Regex("[0-9a-f]{64}")
     private const val FORMAT = "inkpilot-studio-export-v2"
     private const val SCOPE = "Studio database rows and retained reference originals only"
-    private const val CURRENT_SCHEMA = 6
-    private const val MAX_ARCHIVE_BYTES = 256 * 1024 * 1024
-    private const val MAX_ENTRY_BYTES = 128L * 1024 * 1024
-    private const val MAX_DECOMPRESSED_BYTES = 512L * 1024 * 1024
+    private const val MAX_ARCHIVE_BYTES = 32 * 1024 * 1024
+    private const val MAX_ENTRY_BYTES = 16L * 1024 * 1024
+    private const val MAX_DECOMPRESSED_BYTES = 64L * 1024 * 1024
     private const val MAX_MANIFEST_BYTES = 1024 * 1024
-    private const val MAX_ROW_BYTES = 96 * 1024 * 1024
-    private const val MAX_ENTRIES = 2048
+    private const val MAX_ROW_BYTES = 8 * 1024 * 1024
+    private const val MAX_ENTRIES = 256
     private const val MAX_COLUMNS = 256
     private const val COPY_BUFFER_BYTES = 32 * 1024
     private const val HEX_MASK = 0xff
 
-    fun dryRun(input: InputStream, passphrase: CharArray): DryRunReport {
+    fun dryRun(context: Context, input: InputStream, passphrase: CharArray): DryRunReport =
+        withVerifiedArchive(context, input, passphrase) { report, _ -> report }
+
+    /** The caller may read authenticated ZIP bytes only while this callback is active. */
+    fun <T> withVerifiedArchive(context: Context, input: InputStream, passphrase: CharArray,
+                                consume: (DryRunReport, InputStream) -> T): T {
+        val expected = StudioArchiveSchema.expected(context)
         val stage = WipingBuffer()
-        var plaintext: ByteArray? = null
         try {
             StudioArchiveCipherV2.open(input, passphrase) { bytes, length ->
                 require(stage.size().toLong() + length <= MAX_ARCHIVE_BYTES) { "Archive exceeds dry-run limit." }
                 stage.write(bytes, 0, length)
             }
-            plaintext = stage.toByteArray()
-            return inspect(requireNotNull(plaintext))
+            val report = inspect(stage.bytes(), stage.size(), expected)
+            return consume(report, ByteArrayInputStream(stage.bytes(), 0, stage.size()))
         } finally {
-            plaintext?.fill(0)
             stage.wipe()
         }
     }
 
     private data class ReadEntry(val observed: Observed, val crc: Long, val manifest: JSONObject?)
 
-    private fun inspect(zipBytes: ByteArray): DryRunReport {
-        require(zipBytes.isNotEmpty()) { "Incomplete ZIP." }
+    private fun inspect(zipBytes: ByteArray, zipLength: Int,
+                        expected: StudioArchiveSchema.Shape): DryRunReport {
+        require(zipLength > 0) { "Incomplete ZIP." }
         val observed = linkedMapOf<String, Observed>()
         val directoryEntries = linkedMapOf<String, Pair<Long, Long>>()
         var manifest: JSONObject? = null
         var decompressed = 0L
-        ZipInputStream(ByteArrayInputStream(zipBytes)).use { zip ->
+        ZipInputStream(ByteArrayInputStream(zipBytes, 0, zipLength)).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
                 require(manifest == null) { "Manifest must be the final ZIP entry." }
@@ -77,8 +83,9 @@ internal object StudioArchiveVerifierV2 {
                 zip.closeEntry()
             }
         }
-        StudioZipDirectoryV2.verify(zipBytes, directoryEntries)
-        return verifyManifest(requireNotNull(manifest) { "Missing ZIP manifest." }, observed, decompressed)
+        StudioZipDirectoryV2.verify(zipBytes, zipLength, directoryEntries)
+        return verifyManifest(requireNotNull(manifest) { "Missing ZIP manifest." }, observed, decompressed,
+            expected)
     }
 
     private fun readEntry(zip: ZipInputStream, name: String, remaining: Long): ReadEntry {
@@ -105,11 +112,12 @@ internal object StudioArchiveVerifierV2 {
         return ReadEntry(entry, crc.value, manifest)
     }
 
-    private fun verifyManifest(manifest: JSONObject, observed: Map<String, Observed>, bytes: Long): DryRunReport {
+    private fun verifyManifest(manifest: JSONObject, observed: Map<String, Observed>, bytes: Long,
+                               expected: StudioArchiveSchema.Shape): DryRunReport {
         require(manifest.getString("format") == FORMAT && !manifest.getBoolean("plaintext") &&
             manifest.getString("scope") == SCOPE) { "Unsupported Studio archive scope." }
         val schema = manifest.getInt("studioSchemaVersion")
-        require(schema == CURRENT_SCHEMA) { "Unsupported Studio schema." }
+        require(schema == StudioArchiveSchema.VERSION) { "Unsupported Studio schema; v7 required." }
         val declared = manifest.getJSONArray("entries")
         require(declared.length() == observed.size) { "Manifest entry count differs." }
         val names = mutableSetOf<String>()
@@ -130,27 +138,55 @@ internal object StudioArchiveVerifierV2 {
             }
         }
         require(manifest.getInt("originalCount") == originals) { "Original count differs." }
-        val tables = manifest.getJSONArray("tables")
-        val tableRows = linkedMapOf<String, Long>()
+        val tableRows = verifyTables(manifest.getJSONArray("tables"), observed, names, expected)
+        val sequences = verifySequences(manifest.getJSONArray("sequences"), expected)
+        return DryRunReport(schema, tableRows, originals, bytes, sequences)
+    }
+
+    private fun verifyTables(tables: JSONArray, observed: Map<String, Observed>,
+                             entries: Set<String>, expected: StudioArchiveSchema.Shape): Map<String, Long> {
+        val rows = linkedMapOf<String, Long>()
         for (i in 0 until tables.length()) {
             val table = tables.getJSONObject(i)
             val name = table.getString("name")
-            require(name.matches(tableName) && !tableRows.containsKey(name)) { "Invalid table name." }
+            require(name.matches(tableName) && !rows.containsKey(name)) { "Invalid table name." }
             val path = "studio/tables/" + name + ".jsonl"
-            require(table.getString("entry") == path && names.contains(path)) { "Table entry differs." }
+            require(table.getString("entry") == path && path in entries) { "Table entry differs." }
             require(table.getString("sql").isNotBlank() && table.getString("sql").length <= MAX_MANIFEST_BYTES) {
                 "Invalid table schema description."
             }
             val columns = table.getJSONArray("columns")
             require(columns.length() in 1..MAX_COLUMNS && uniqueColumns(columns)) { "Invalid table columns." }
+            val namesInOrder = (0 until columns.length()).map(columns::getString)
+            if (name == StudioArchiveSchema.PLATFORM_TABLE) {
+                require(StudioArchiveSchema.isPlatformTable(name, namesInOrder)) { "Invalid platform table." }
+            } else {
+                require(expected.columns[name] == namesInOrder) { "Studio table schema differs." }
+            }
             val actual = requireNotNull(observed[path])
             require(actual.width == null || actual.width == columns.length()) { "Table row width differs." }
-            tableRows[name] = requireNotNull(actual.rows)
+            rows[name] = requireNotNull(actual.rows)
         }
-        require(tableRows.size == observed.keys.count { it.startsWith("studio/tables/") }) {
+        require(rows.size == observed.keys.count { it.startsWith("studio/tables/") }) {
             "Unlisted Studio table."
         }
-        return DryRunReport(schema, tableRows, originals, bytes)
+        val businessTables = rows.keys.filterNot { it == StudioArchiveSchema.PLATFORM_TABLE }.toSet()
+        require(businessTables == expected.columns.keys) { "Studio table inventory differs." }
+        return rows
+    }
+
+    private fun verifySequences(declared: JSONArray, expected: StudioArchiveSchema.Shape): Map<String, Long> {
+        val sequences = linkedMapOf<String, Long>()
+        for (i in 0 until declared.length()) {
+            val row = declared.getJSONObject(i)
+            val table = row.getString("table")
+            val value = row.getString("seq").toLong()
+            require(table in expected.autoincrement && !sequences.containsKey(table) && value >= 0) {
+                "Invalid AUTOINCREMENT sequence."
+            }
+            sequences[table] = value
+        }
+        return sequences
     }
 
     private fun validDataName(name: String): Boolean {
@@ -197,6 +233,7 @@ internal object StudioArchiveVerifierV2 {
     }
 
     private class WipingBuffer : ByteArrayOutputStream() {
+        fun bytes(): ByteArray = buf
         fun wipe() {
             buf.fill(0)
             reset()
