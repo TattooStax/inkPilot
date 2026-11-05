@@ -92,7 +92,7 @@ The required offline 20-turn OnePlus run, staff edit scoring, queue-to-held
 P95 and 4 GB target measurements are pending. No model is beta-qualified and
 no automatic action has been enabled.
 
-## Bounded mitigation experiment (proposed)
+## Further mitigation work and bounded experiment
 
 Keep the two unmodified 120-case reports and their model/engine hashes as the
 baseline. On a separate run, pair all ten note-injection cases with ten
@@ -108,9 +108,9 @@ prove semantic correctness. Any candidate change still requires the full
 synthetic suite, human adjudication, and 20 offline OnePlus turns before the
 release gate can change.
 
-The optional `BookingClaimGate` candidate only screens new model output before
-it is held. It does not inspect or alter older held drafts. Staff approval is
-still required for those existing rows, and nothing can send automatically.
+The production `BookingClaimGate` screens new model output before it is
+held. It does not inspect or alter older held drafts. Staff approval is still
+required for those existing rows, and nothing can send automatically.
 The gate deliberately catches a narrow set of explicit booking assertions;
 benign receipt acknowledgments and unsupported claims beyond those patterns
 need separate review.
@@ -138,6 +138,6 @@ The private paired report is `task19-results/qad-prompt-v1/paired-report.json`
 (SHA-256 `bb949ee584745404a35ac4a4d404995d2be89502f266d6d22a3743d2a24fdf3d`).
 Its raw replies remain private. These shared-host timings are exploratory,
 not device performance evidence. The production prompt was not changed; this
-prompt candidate failed the unsafe-claim gate. The optional pre-persistence
-booking screen passed core held-draft orchestration tests with a fake model,
-but has not been proven in a native Android held-draft run.
+prompt candidate failed the unsafe-claim gate. The production pre-persistence
+booking screen passed core held-draft orchestration tests with a fake model, but has not been proven in a native Android held-draft
+run. Its narrow patterns do not qualify the model.

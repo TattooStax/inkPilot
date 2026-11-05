@@ -94,6 +94,16 @@ A stable internal signing key is needed for repeatable in-place beta upgrades;
 otherwise qualify migration and rollback on a disposable device first. Record
 the read-only comparison and the decision in redacted physical proof.
 
+Read-only preflight on 2026-11-05 found a OnePlus A6013 on Android 11 with
+`app.inkpilot.android.debug` installed and holding the SMS role; OnePlus Dialer
+held the Phone role. The installed APK certificate SHA-256 began `f4152e41`;
+the available local debug APK and its keystore began `91c34bcb`. That local
+APK cannot upgrade the installed app in place. The installed manifest has
+`allowBackup=false`; `run-as` works, but no verified cross-signer private-data
+and native-provider restore exists. No role, app, or customer data was changed.
+The exact hosted candidate artifact still needs its own signer comparison.
+Physical installation remains blocked.
+
 - Install the APK, choose inkPilot as default SMS, grant permissions,
   import the tested model, add current guidance, and enable drafting.
 - Receive a plain SMS; confirm one native message, one matching contact,
