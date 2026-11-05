@@ -43,6 +43,9 @@ run_class org.fossify.messages.inkpilot.studio.StudioImageLinksTest
 run_class org.fossify.messages.inkpilot.studio.StudioImageImportUiTest
 run_class org.fossify.messages.inkpilot.data.StudioArchiveTest
 run_class org.fossify.messages.inkpilot.data.StudioArchiveCleanupNoticeTest
+run_class org.fossify.messages.inkpilot.data.StudioLeadIntakeMigrationTest
+run_class org.fossify.messages.inkpilot.data.StudioLeadIntakeTest
+run_class org.fossify.messages.inkpilot.ui.LeadIntakeReviewUiTest
 run_class org.fossify.messages.inkpilot.ui.StudioStaffAttentionTest
 run_class org.fossify.messages.inkpilot.ui.StudioArchiveHandoffTest
 run_class org.fossify.messages.messaging.SmsPartJournalTest
