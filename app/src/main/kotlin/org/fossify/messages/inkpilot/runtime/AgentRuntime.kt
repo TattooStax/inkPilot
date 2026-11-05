@@ -6,6 +6,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import inkpilot.agent.CustomerServiceDrafts
+import inkpilot.agent.BookingClaimGate
 import inkpilot.agent.DraftCancellation
 import inkpilot.agent.DraftDisposition
 import inkpilot.agent.DraftOutcome
@@ -73,7 +74,7 @@ object AgentRuntime {
                 }
                 settings.recordStatus("Drafting locally…")
                 val store = if (workerToken == null) repository else WorkerDraftStore(repository, workerToken)
-                val result = CustomerServiceDrafts(store, repository, model).draft(
+                val result = CustomerServiceDrafts(store, repository, model, safetyGate = BookingClaimGate).draft(
                     request, DraftCancellation { cancellation() || !repository.isDraftingEnabled() },
                 )
                 when (result) {
@@ -89,7 +90,9 @@ object AgentRuntime {
                         requireConfirmedDraftPersistence(store, result.key)
                     }
                     is DraftOutcome.Stopped -> {
-                        settings.recordStatus("Draft stopped: ${result.reason.name.lowercase().replace('_', ' ')}.")
+                        settings.recordStatus(if (result.reason == DraftStopReason.UNSAFE_CONTENT)
+                            "Draft blocked: unverified booking claim. Staff should reply directly."
+                        else "Draft stopped: ${result.reason.name.lowercase().replace('_', ' ')}.")
                         if (result.reason == DraftStopReason.CANCELLED) break
                         if (result.reason !in listOf(DraftStopReason.SOURCE_CHANGED, DraftStopReason.STAFF_PAUSED)) {
                             needsAttention = true
