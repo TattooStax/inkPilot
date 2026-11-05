@@ -26,6 +26,9 @@ sealed interface OutboundWorkSendResult {
      */
     data object NotDefaultSmsApp : OutboundWorkSendResult
 
+    /** Nothing was sent: this phone was not set up as a dedicated business line. */
+    data object NotDedicatedPosture : OutboundWorkSendResult
+
     /**
      * The platform accepted the submission. That is all this
      * outcome claims: the message is queued with the radio, not

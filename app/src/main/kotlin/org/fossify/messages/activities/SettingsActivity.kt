@@ -47,6 +47,7 @@ import org.fossify.messages.helpers.LOCK_SCREEN_SENDER
 import org.fossify.messages.helpers.LOCK_SCREEN_SENDER_MESSAGE
 import org.fossify.messages.helpers.MessagesImporter
 import org.fossify.messages.helpers.refreshConversations
+import org.fossify.messages.transport.canUseCompanionBridge
 import org.fossify.messages.transport.confirmPairingDisconnect
 import org.fossify.messages.transport.ensureDrainRetrySchedule
 import org.fossify.messages.transport.ensureHeartbeatSchedule
@@ -160,13 +161,9 @@ class SettingsActivity : SimpleActivity() {
     }
 
     private fun setupPairCompanion() = binding.apply {
-        settingsPairCompanionHolder.visibility = if (org.fossify.messages.BuildConfig.OPTIONAL_BRIDGE_ENABLED) {
-            android.view.View.VISIBLE
-        } else {
-            android.view.View.GONE
-        }
+        settingsPairCompanionHolder.beVisibleIf(canUseCompanionBridge())
         settingsPairCompanionHolder.setOnClickListener {
-            launchPairingScan(pairingScanner)
+            if (canUseCompanionBridge()) launchPairingScan(pairingScanner)
         }
     }
 

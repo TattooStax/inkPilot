@@ -66,6 +66,22 @@ class PostureTest {
     }
 
     @Test
+    fun `bridge requires dedicated answer current role and enabled build`() {
+        for (posture in RolePosture.entries) {
+            for (holdsRole in listOf(false, true)) {
+                for (enabled in listOf(false, true)) {
+                    assertEquals(
+                        enabled && holdsRole && posture == RolePosture.DEFAULT_ROLE,
+                        posture.canUseCompanionBridge(enabled, holdsRole)
+                    )
+                }
+            }
+        }
+        // A personal phone may already hold the platform role; that is not dedicated consent.
+        assertFalse(RolePosture.PERMISSIONS_ONLY.canUseCompanionBridge(true, true))
+    }
+
+    @Test
     fun `unset is the only unanswered posture`() {
         assertFalse(RolePosture.UNSET.isAnswered)
         assertTrue(RolePosture.PERMISSIONS_ONLY.isAnswered)

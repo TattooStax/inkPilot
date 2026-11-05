@@ -76,7 +76,7 @@ sealed interface PairingExchangeBindingResult {
  */
 @Suppress("SwallowedException")
 fun Context.performPairingExchange(offer: PairingOffer): PairingExchangeBindingResult {
-    if (!org.fossify.messages.BuildConfig.OPTIONAL_BRIDGE_ENABLED) {
+    if (!canUseCompanionBridge()) {
         return PairingExchangeBindingResult.Failed(PairingExchangeFailure.ENDPOINT_REJECTED)
     }
     val request = pairingExchangeRequestFor(offer)
@@ -105,6 +105,9 @@ fun Context.performPairingExchange(offer: PairingOffer): PairingExchangeBindingR
     return when (val outcome = pairingExchangeOutcomeFor(offer, statusCode, responseBody)) {
         is PairingExchangeOutcome.Failed -> PairingExchangeBindingResult.Failed(outcome.failure)
         is PairingExchangeOutcome.Succeeded -> {
+            if (!canUseCompanionBridge()) {
+                return PairingExchangeBindingResult.Failed(PairingExchangeFailure.ENDPOINT_REJECTED)
+            }
             if (storeDeviceCredential(outcome.credential)) {
                 PairingExchangeBindingResult.Stored(outcome.credential)
             } else {

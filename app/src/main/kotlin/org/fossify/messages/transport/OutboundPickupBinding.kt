@@ -107,6 +107,7 @@ internal fun Context.performOutboundPickup(
     requestedAtMillis: Long
 ): OutboundPickupBindingResult {
     require(requestedAtMillis >= 0L) { "requestedAtMillis must not be negative" }
+    if (storedDeviceCredential() != credential) return OutboundPickupBindingResult.NoUsableCredential
     val request = outboundPickupRequestFor(credential, requestedAtMillis)
         ?: return OutboundPickupBindingResult.NoUsableCredential
     var connection: HttpURLConnection? = null

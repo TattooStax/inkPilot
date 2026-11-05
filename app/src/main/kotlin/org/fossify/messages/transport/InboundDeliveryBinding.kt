@@ -103,6 +103,7 @@ internal fun Context.performInboundDelivery(
 ): InboundDeliveryBindingResult {
     require(message.receivedAtMillis >= 0L) { "receivedAtMillis must not be negative" }
     require(handedOffAtMillis >= 0L) { "handedOffAtMillis must not be negative" }
+    if (storedDeviceCredential() != credential) return InboundDeliveryBindingResult.NoUsableCredential
     if (inboundDispositionFor(message).disposition != InboundDisposition.HANDLED ||
         message.sourceId == null
     ) {

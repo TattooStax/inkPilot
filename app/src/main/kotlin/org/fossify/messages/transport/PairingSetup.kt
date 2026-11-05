@@ -60,6 +60,10 @@ fun ComponentActivity.registerPairingScanner(
 
 /** Launches one pairing scan with the pairing prompt. */
 fun Activity.launchPairingScan(launcher: ActivityResultLauncher<ScanOptions>) {
+    if (!canUseCompanionBridge()) {
+        toast(R.string.pairing_dedicated_role_required)
+        return
+    }
     val options = ScanOptions()
         .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
         .setPrompt(getString(R.string.pairing_scan_prompt))
@@ -77,6 +81,10 @@ fun Activity.launchPairingScan(launcher: ActivityResultLauncher<ScanOptions>) {
  * vocabulary the :transport definitions own.
  */
 private fun Activity.handleScannedPairingPayload(contents: String, onPaired: () -> Unit) {
+    if (!canUseCompanionBridge()) {
+        toast(R.string.pairing_dedicated_role_required)
+        return
+    }
     if (!PairingAttemptGuard.inFlight.compareAndSet(false, true)) {
         toast(R.string.pairing_in_progress)
         return
@@ -106,7 +114,9 @@ private fun Activity.handleScannedPairingPayload(contents: String, onPaired: () 
                     // this credential, so the one recovery that does
                     // not need a fresh scan is storing the credential
                     // the result carries, once more, right here.
-                    if (storeDeviceCredential(result.credential)) {
+                    if (!canUseCompanionBridge()) {
+                        R.string.pairing_dedicated_role_required
+                    } else if (storeDeviceCredential(result.credential)) {
                         pairedNow = true
                         R.string.pairing_succeeded
                     } else {

@@ -9,6 +9,8 @@ import java.io.File
 import org.fossify.commons.dialogs.RadioGroupDialog
 import org.fossify.commons.models.RadioItem
 import org.fossify.messages.R
+import org.fossify.messages.BuildConfig
+import org.fossify.messages.helpers.SmsRole
 import org.fossify.messages.extensions.config
 
 private const val POSTURE_ITEM_DEDICATED = 1
@@ -29,6 +31,11 @@ fun Context.storedRolePosture(): RolePosture {
     }.getOrNull()
     return rolePostureFromStoredAnswer(config.rolePostureName, tokenName)
 }
+
+/** Recheck the on-device posture and current platform role at each bridge boundary. */
+fun Context.canUseCompanionBridge(): Boolean = storedRolePosture().canUseCompanionBridge(
+    BuildConfig.OPTIONAL_BRIDGE_ENABLED, SmsRole.isHeld(this)
+)
 
 /** Records the setup answer and its on-device token together. */
 fun Context.storeRolePosture(posture: RolePosture) {

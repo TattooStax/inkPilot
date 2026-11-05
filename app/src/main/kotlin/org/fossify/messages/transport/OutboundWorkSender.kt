@@ -11,6 +11,7 @@ import inkstax.sms.transport.BridgeSubscriptionSnapshot
 import inkstax.sms.transport.DeviceCredential
 import inkstax.sms.transport.OutboundAckEvent
 import inkstax.sms.transport.OutboundWork
+import inkstax.sms.transport.RolePosture
 import inkstax.sms.transport.TransportOutcome
 import org.fossify.commons.helpers.isSPlus
 import org.fossify.messages.messaging.SmsException
@@ -49,10 +50,11 @@ internal fun Context.sendOutboundWork(
     work: OutboundWork
 ): OutboundWorkSendResult {
     return synchronized(CredentialGuard.lock) {
-        if (!org.fossify.messages.BuildConfig.OPTIONAL_BRIDGE_ENABLED || storedDeviceCredential() != credential) {
+        if (storedDeviceCredential() != credential) {
             OutboundWorkSendResult.NotPaired
         } else {
-            sendGuardedOutboundWork(credential, work)
+            bridgeSendBlocker(storedRolePosture(), org.fossify.messages.helpers.SmsRole.isHeld(this))
+                ?: sendGuardedOutboundWork(credential, work)
         }
     }
 }
@@ -62,9 +64,6 @@ private fun Context.sendGuardedOutboundWork(
     credential: DeviceCredential,
     work: OutboundWork
 ): OutboundWorkSendResult {
-    if (!org.fossify.messages.helpers.SmsRole.isHeld(this)) {
-        return OutboundWorkSendResult.NotDefaultSmsApp
-    }
     when (claimBridgeSource(credential, work.sourceId)) {
         BridgeSourceClaim.EXISTING -> return OutboundWorkSendResult.AlreadyHandled
         BridgeSourceClaim.STORAGE_FAILED -> return OutboundWorkSendResult.Failed(TransportOutcome.ERROR_PERSISTING_MESSAGE)
@@ -90,7 +89,7 @@ private fun Context.sendGuardedOutboundWork(
         }
         val smsManager = getSmsManager(subscription.subscriptionId)
         val parts = smsManager.divideMessage(work.body)
-        if (parts == null || parts.size < 1) {
+        if (parts.isNullOrEmpty()) {
             return synchronousFailure(credential, work, TransportOutcome.ERROR_SENDING_MESSAGE)
         }
         val opened = synchronized(OutboundSendProgressGuard.lock) {
@@ -169,6 +168,13 @@ private fun Context.synchronousFailure(
         }
     }
     return OutboundWorkSendResult.Failed(errorCode)
+}
+
+/** A platform role held on a personal phone is not consent to send agent work. */
+internal fun bridgeSendBlocker(posture: RolePosture, holdsDefaultSmsRole: Boolean): OutboundWorkSendResult? {
+    if (posture.canUseCompanionBridge(true, holdsDefaultSmsRole)) return null
+    return if (posture != RolePosture.DEFAULT_ROLE) OutboundWorkSendResult.NotDedicatedPosture
+    else OutboundWorkSendResult.NotDefaultSmsApp
 }
 
 /**

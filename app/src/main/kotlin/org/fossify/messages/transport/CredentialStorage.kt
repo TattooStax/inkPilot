@@ -29,10 +29,13 @@ private const val PAIRED_DEVICE_SECRET = "paired_device_secret"
  * properties because a credential must be written as one checked,
  * synchronous batch — three separately applied writes could leave
  * a mixed record behind, and an unchecked asynchronous write
- * cannot be reported honestly.
+ * cannot be reported honestly. A stored key is usable for bridge
+ * work only while this device still meets the dedicated posture,
+ * feature flag, and default-SMS-role conditions. Disconnect reads
+ * raw material separately so role loss cannot hide cleanup.
  */
 fun Context.storedDeviceCredential(): DeviceCredential? {
-    if (!org.fossify.messages.BuildConfig.OPTIONAL_BRIDGE_ENABLED) return null
+    if (!canUseCompanionBridge()) return null
     val tokenDeviceId = runCatching {
         File(noBackupFilesDir, CREDENTIAL_TOKEN_FILE).readText()
     }.getOrNull()

@@ -114,6 +114,7 @@ internal fun Context.performOutboundAckReport(
     reportedAtMillis: Long
 ): OutboundAckBindingResult {
     require(reportedAtMillis >= 0L) { "reportedAtMillis must not be negative" }
+    if (storedDeviceCredential() != credential) return OutboundAckBindingResult.NoUsableCredential
     val sourceIdNamesAReply = !sourceId.isBlank() && sourceId.none { it.isWhitespace() }
     val verdictContradictsItself = when (event) {
         OutboundAckEvent.PHONE_ACKED_SENT -> errorCode != null

@@ -37,6 +37,10 @@ enum class RolePosture {
 
     val isAnswered: Boolean
         get() = this != UNSET
+
+    /** Only an opted-in, dedicated default-SMS phone may carry agent replies. */
+    fun canUseCompanionBridge(optionalBridgeEnabled: Boolean, holdsDefaultSmsRole: Boolean): Boolean =
+        optionalBridgeEnabled && this == DEFAULT_ROLE && holdsDefaultSmsRole
 }
 
 /** The one setup question, as a pure mapping so every binding answers it the same way. */
