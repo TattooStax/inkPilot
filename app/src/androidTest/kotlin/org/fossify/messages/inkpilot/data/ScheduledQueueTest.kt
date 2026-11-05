@@ -26,17 +26,17 @@ class ScheduledQueueTest {
             assertEquals(row, context.messagesDB.get(row.key()))
             ScheduledVerdicts(context).use {
                 assertEquals("QUEUED", it.state(row.key()))
-                assertTrue(it.needsAlarmRearm(row.key()))
+                assertTrue(it.alarmIssues().needsRearm(row.key()))
             }
             assertTrue(context.scheduledStatus(row.key()).contains("Alarm not confirmed"))
             // A later process start re-reads this durable row and clears the warning
             // only after AlarmManager accepts its exact current snapshot.
             assertTrue(context.rearmQueued(row) { })
-            ScheduledVerdicts(context).use { assertFalse(it.needsAlarmRearm(row.key())) }
+            ScheduledVerdicts(context).use { assertFalse(it.alarmIssues().needsRearm(row.key())) }
             assertTrue(context.dispatchScheduled(row) is DispatchOutcome.Rejected)
             assertEquals(row, context.messagesDB.get(row.key()))
         } finally {
-            ScheduledVerdicts(context).use { it.clearAlarmIssue(row.key()) }
+            ScheduledVerdicts(context).use { it.alarmIssues().clear(row.key()) }
             context.messagesDB.delete(row.key())
         }
     }
@@ -53,7 +53,7 @@ class ScheduledQueueTest {
             assertEquals(ScheduledQueueResult.POST_FAILED, context.queueScheduled(edited, row.key()) {
                 error("synthetic crash before the new alarm is posted")
             })
-            ScheduledVerdicts(context).use { assertTrue(it.needsAlarmRearm(row.key())) }
+            ScheduledVerdicts(context).use { assertTrue(it.alarmIssues().needsRearm(row.key())) }
             val rearmed = mutableListOf<Message>()
             val outcome = context.dispatchScheduledAlarm(row, { oldDue + 1000L }) { rearmed += it }
             assertTrue(outcome is DispatchOutcome.Rejected)
@@ -61,10 +61,10 @@ class ScheduledQueueTest {
             assertEquals(edited, context.messagesDB.get(row.key()))
             ScheduledVerdicts(context).use {
                 assertEquals("QUEUED", it.state(row.key()))
-                assertFalse(it.needsAlarmRearm(row.key()))
+                assertFalse(it.alarmIssues().needsRearm(row.key()))
             }
         } finally {
-            ScheduledVerdicts(context).use { it.clearAlarmIssue(row.key()) }
+            ScheduledVerdicts(context).use { it.alarmIssues().clear(row.key()) }
             context.messagesDB.delete(row.key())
         }
     }
@@ -81,7 +81,7 @@ class ScheduledQueueTest {
             assertEquals(edited, posted)
             assertEquals(edited, context.messagesDB.get(row.key()))
         } finally {
-            ScheduledVerdicts(context).use { it.clearAlarmIssue(row.key()) }
+            ScheduledVerdicts(context).use { it.alarmIssues().clear(row.key()) }
             context.messagesDB.delete(row.key())
         }
     }
@@ -101,13 +101,13 @@ class ScheduledQueueTest {
             assertEquals(edited, context.messagesDB.get(row.key()))
             ScheduledVerdicts(context).use {
                 assertEquals("QUEUED", it.state(row.key()))
-                assertTrue(it.needsAlarmRearm(row.key()))
+                assertTrue(it.alarmIssues().needsRearm(row.key()))
             }
             assertTrue(context.scheduledStatus(row.key()).contains("Alarm not confirmed"))
             assertTrue(context.rearmQueued(row) { assertEquals(edited, it) })
-            ScheduledVerdicts(context).use { assertFalse(it.needsAlarmRearm(row.key())) }
+            ScheduledVerdicts(context).use { assertFalse(it.alarmIssues().needsRearm(row.key())) }
         } finally {
-            ScheduledVerdicts(context).use { it.clearAlarmIssue(row.key()) }
+            ScheduledVerdicts(context).use { it.alarmIssues().clear(row.key()) }
             context.messagesDB.delete(row.key())
         }
     }
@@ -125,7 +125,7 @@ class ScheduledQueueTest {
             assertTrue(context.dispatchScheduled(row) is DispatchOutcome.Rejected)
             assertEquals(row, context.messagesDB.get(row.key()))
         } finally {
-            ScheduledVerdicts(context).use { it.clearAlarmIssue(row.key()) }
+            ScheduledVerdicts(context).use { it.alarmIssues().clear(row.key()) }
             context.messagesDB.delete(row.key())
         }
     }
@@ -141,7 +141,7 @@ class ScheduledQueueTest {
                 assertFalse(journal.editQueued(listOf(row.key())) { error("must not run") })
             }
         } finally {
-            ScheduledVerdicts(context).use { it.clearAlarmIssue(row.key()) }
+            ScheduledVerdicts(context).use { it.alarmIssues().clear(row.key()) }
             context.messagesDB.delete(row.key())
         }
     }

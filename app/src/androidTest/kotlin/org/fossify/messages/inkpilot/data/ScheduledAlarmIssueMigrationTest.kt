@@ -25,16 +25,16 @@ class ScheduledAlarmIssueMigrationTest {
                 db.version = 1
             }
             ScheduledVerdicts(context, name).use { journal ->
-                assertFalse(journal.needsAlarmRearm(key))
-                journal.markAlarmIssue(key)
-                assertTrue(journal.needsAlarmRearm(key))
+                assertFalse(journal.alarmIssues().needsRearm(key))
+                journal.alarmIssues().mark(key)
+                assertTrue(journal.alarmIssues().needsRearm(key))
                 assertTrue(journal.claim(key, 1))
             }
             ScheduledVerdicts(context, name).use { journal ->
-                assertTrue(journal.needsAlarmRearm(key))
+                assertTrue(journal.alarmIssues().needsRearm(key))
                 assertFalse(journal.claim(key, 1))
-                journal.clearAlarmIssue(key)
-                assertFalse(journal.needsAlarmRearm(key))
+                journal.alarmIssues().clear(key)
+                assertFalse(journal.alarmIssues().needsRearm(key))
             }
         } finally { context.deleteDatabase(name) }
     }

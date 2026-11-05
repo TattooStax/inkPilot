@@ -13,30 +13,13 @@ class ScheduledVerdicts(context: Context, name: String = "scheduled-verdicts.db"
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE claims (identity TEXT PRIMARY KEY, state TEXT NOT NULL, parts INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE parts (identity TEXT NOT NULL, part INTEGER NOT NULL, outcome INTEGER NOT NULL, PRIMARY KEY(identity, part))")
-        createAlarmIssues(db)
+        ScheduledAlarmIssues.create(db)
     }
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 2) createAlarmIssues(db)
+        if (oldVersion < 2) ScheduledAlarmIssues.create(db)
     }
 
-    private fun createAlarmIssues(db: SQLiteDatabase) {
-        db.execSQL("CREATE TABLE alarm_needs_rearm (identity TEXT PRIMARY KEY)")
-    }
-
-    /** An alarm post failed. The queued Room row survives for staff review and startup retry. */
-    fun markAlarmIssue(key: MessageKey) {
-        check(writableDatabase.insertWithOnConflict("alarm_needs_rearm", null, ContentValues().apply {
-            put("identity", key.alarmIdentity())
-        }, SQLiteDatabase.CONFLICT_REPLACE) != -1L) { "Could not retain alarm repair notice" }
-    }
-
-    fun clearAlarmIssue(key: MessageKey) {
-        writableDatabase.delete("alarm_needs_rearm", "identity = ?", arrayOf(key.alarmIdentity()))
-    }
-
-    fun needsAlarmRearm(key: MessageKey): Boolean = readableDatabase.rawQuery(
-        "SELECT 1 FROM alarm_needs_rearm WHERE identity = ?", arrayOf(key.alarmIdentity())
-    ).use { it.moveToFirst() }
+    internal fun alarmIssues() = ScheduledAlarmIssues(writableDatabase)
 
     fun claim(key: MessageKey, parts: Int): Boolean {
         require(parts > 0)

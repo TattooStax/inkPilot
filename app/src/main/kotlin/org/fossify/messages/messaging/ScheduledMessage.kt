@@ -35,9 +35,9 @@ internal fun Context.rearmQueued(snapshot: Message, post: (Message) -> Unit): Bo
         val queued = journal.editQueued(listOf(snapshot.key())) {
             messagesDB.get(snapshot.key())?.let { current ->
                 posted = runCatching { post(current) }.onSuccess {
-                    journal.clearAlarmIssue(current.key())
+                    journal.alarmIssues().clear(current.key())
                 }.onFailure {
-                    journal.markAlarmIssue(current.key())
+                    journal.alarmIssues().mark(current.key())
                 }.isSuccess
             }
         }

@@ -28,14 +28,10 @@ private fun Context.dispatchScheduledPrepared(snapshot: Message, requireDue: Boo
         val message = journal.claimPrepared(key) {
             val current = messagesDB.get(key) ?: return@claimPrepared null
             if (requireDue && current.millis() > nowMillis()) {
-                rejection = "This scheduled message is not due yet."
-                runCatching { rearm(current) }.onSuccess {
-                    journal.clearAlarmIssue(key)
-                }.onFailure {
-                    rearmFailed = true
-                    journal.markAlarmIssue(key)
-                    rejection = "The edited alarm could not be re-armed. Open the scheduled message to review it."
-                }
+                rearmFailed = !repairFutureAlarm(current, key, journal, rearm)
+                rejection = if (rearmFailed)
+                    "The edited alarm could not be re-armed. Open the scheduled message to review it."
+                    else "This scheduled message is not due yet."
                 return@claimPrepared null
             }
             val addresses = current.participants.getAddresses().distinct()
@@ -83,3 +79,16 @@ private fun Context.dispatchScheduledPrepared(snapshot: Message, requireDue: Boo
     refreshMessages()
     return DispatchOutcome.Accepted()
 }
+
+/** Posting happens while the journal's queued transaction excludes an overlapping edit. */
+private fun repairFutureAlarm(current: Message, key: MessageKey, journal: ScheduledVerdicts,
+    rearm: (Message) -> Unit): Boolean = runCatching { rearm(current) }.fold(
+    onSuccess = {
+        journal.alarmIssues().clear(key)
+        true
+    },
+    onFailure = {
+        journal.alarmIssues().mark(key)
+        false
+    },
+)

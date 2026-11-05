@@ -10,7 +10,7 @@ fun Context.deleteScheduledMessage(key: MessageKey) {
     try {
         require(key.origin == MessageOrigin.SCHEDULED_SMS || key.origin == MessageOrigin.SCHEDULED_MMS)
         messagesDB.delete(key)
-        ScheduledVerdicts(this).use { it.clearAlarmIssue(key) }
+        ScheduledVerdicts(this).use { it.alarmIssues().clear(key) }
     } catch (e: Exception) {
         showErrorToast(e)
     }
