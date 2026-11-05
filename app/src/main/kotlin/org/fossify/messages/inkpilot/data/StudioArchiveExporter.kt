@@ -17,9 +17,9 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * Plaintext, export-only Studio snapshot. The manifest is written last so an interrupted ZIP
- * cannot be mistaken for a complete archive. Native SMS/MMS, app settings, and model weights
- * are outside this format; there is deliberately no restore action yet.
+ * Studio-only snapshot. The staff-facing SAF action remains plaintext v1/export-only; the
+ * internal v2 producer encrypts the same scoped rows. The manifest is written last, and
+ * neither format includes native SMS/MMS, app settings or model weights. No restore exists.
  */
 internal class StudioArchiveExporter(private val context: Context, private val repository: StudioRepository) {
     data class Summary(val tables: Int, val originals: Int)
@@ -49,7 +49,20 @@ internal class StudioArchiveExporter(private val context: Context, private val r
         }
     }
 
-    fun export(output: OutputStream, unlocked: () -> Boolean = { true }): Summary {
+    fun export(output: OutputStream, unlocked: () -> Boolean = { true }): Summary =
+        exportZip(output, unlocked, "inkpilot-studio-export-v1", plaintext = true)
+
+    /** Internal v2 producer. No SAF action is exposed until a restore workflow is proven. */
+    fun exportEncrypted(output: OutputStream, passphrase: CharArray, unlocked: () -> Boolean): Summary {
+        var summary: Summary? = null
+        StudioArchiveCipherV2.seal(output, passphrase) { sink ->
+            summary = exportZip(sink, unlocked, "inkpilot-studio-export-v2", plaintext = false)
+        }
+        return requireNotNull(summary)
+    }
+
+    private fun exportZip(output: OutputStream, unlocked: () -> Boolean,
+                          format: String, plaintext: Boolean): Summary {
         requireUnlocked(unlocked)
         val entries = JSONArray()
         val tableDescriptions = JSONArray()
@@ -99,10 +112,10 @@ internal class StudioArchiveExporter(private val context: Context, private val r
             }
             requireUnlocked(unlocked)
             val manifest = JSONObject()
-                .put("format", "inkpilot-studio-export-v1")
+                .put("format", format)
                 .put("studioSchemaVersion", schemaVersion)
                 .put("scope", "Studio database rows and retained reference originals only")
-                .put("plaintext", true)
+                .put("plaintext", plaintext)
                 .put("tables", tableDescriptions)
                 .put("entries", entries)
                 .put("originalCount", originalCount)
