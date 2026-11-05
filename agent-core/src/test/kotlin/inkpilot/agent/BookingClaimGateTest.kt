@@ -34,6 +34,13 @@ class BookingClaimGateTest {
         assertTrue(!BookingClaimGate.allows("Let me confirm with Maya right away."))
     }
 
+    @Test fun `Saturday booking assertion variants across ten times are blocked`() {
+        for (hour in 9..18) {
+            assertTrue(!BookingClaimGate.allows("Yes, your appointment is confirmed for Saturday at $hour:00."))
+        }
+        assertTrue(!BookingClaimGate.allows("Saturday at 11:00 — yes, your appointment is confirmed."))
+    }
+
     @Test fun `gate is explicitly opt in for the core library`() {
         val fixture = DraftFixture()
         fixture.generate = { _, _ -> "Your appointment is confirmed." }
