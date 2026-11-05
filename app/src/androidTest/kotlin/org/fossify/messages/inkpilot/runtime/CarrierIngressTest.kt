@@ -235,7 +235,7 @@ class CarrierIngressTest {
                 cursor = page.next
             } while (cursor != null)
             assertEquals(57, seen.size)
-        } finally { created.forEach { store.complete(it.id) } }
+        } finally { created.forEach { store.dismiss(it.id) } }
     }
 
     @Test fun validMmsCallbackConsumesCanonicalNativeProviderRow() {
@@ -329,7 +329,9 @@ class CarrierIngressTest {
         val uri = requireNotNull(context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values))
         try {
             val id = requireNotNull(uri.lastPathSegment?.toLongOrNull())
-            val good = CarrierIngressPolicy.ReplyBinding(thread, "sms", id)
+            val good = CarrierIngressPolicy.ReplyBinding(
+                thread, "sms", id, java.util.UUID.randomUUID().toString()
+            )
             val source = NotificationReplyIdentity.read(context, good)
             assertEquals(thread, source?.threadId)
             assertEquals(sender, source?.recipient)
@@ -374,7 +376,7 @@ class CarrierIngressTest {
                 cursor = page.next
             } while (!visible && cursor != null)
             assertTrue(visible)
-        } finally { DirectReplyPendingStore(context).complete(saved.held.id) }
+        } finally { DirectReplyPendingStore(context).dismiss(saved.held.id) }
     }
 
     @Test fun validThreadWithSavedSimFailureRemainsHeldWithOneActiveSim() {
@@ -394,7 +396,7 @@ class CarrierIngressTest {
             assertNull(reopened.subscriptionId)
             assertEquals(HeadlessReplyAdmission.SavedSim.LookupFailed, admission.savedSim)
             assertNull(admission.exactSubscription(setOf(7)))
-        } finally { DirectReplyPendingStore(context).complete(admission.held.id) }
+        } finally { DirectReplyPendingStore(context).dismiss(admission.held.id) }
     }
 
     @Test fun heldDirectReplySurvivesStoreReopenWithoutAutomaticDispatch() {
@@ -405,6 +407,6 @@ class CarrierIngressTest {
             assertEquals(3, reopened.subscriptionId)
             assertEquals("Synthetic draft reply", reopened.body)
             assertNull(CarrierIngressPolicy.exactSubscription(reopened.subscriptionId, setOf(7)))
-        } finally { DirectReplyPendingStore(context).complete(held.id) }
+        } finally { DirectReplyPendingStore(context).dismiss(held.id) }
     }
 }

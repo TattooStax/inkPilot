@@ -30,14 +30,17 @@ class CarrierIngressPolicyTest {
         assertNull(CarrierIngressPolicy.mmsProviderId("content", "mms", listOf("0")))
     }
 
-    @Test fun replyTokenBindsOriginThreadAndNativeMessageId() {
-        assertEquals(CarrierIngressPolicy.ReplyBinding(7, "sms", 42),
-            CarrierIngressPolicy.replyBinding("inkpilot-reply://thread/7/sms/42"))
-        assertEquals(CarrierIngressPolicy.ReplyBinding(7, "mms", 42),
-            CarrierIngressPolicy.replyBinding("inkpilot-reply://thread/7/mms/42"))
-        assertNull(CarrierIngressPolicy.replyBinding("inkpilot-reply://thread/7/sms/0"))
-        assertNull(CarrierIngressPolicy.replyBinding("inkpilot-reply://thread/7/other/42"))
-        assertNull(CarrierIngressPolicy.replyBinding("https://thread/7/sms/42"))
+    @Test fun replyTokenBindsOriginThreadNativeMessageAndOneUseAction() {
+        val action = "00000000-0000-4000-8000-000000000001"
+        assertEquals(CarrierIngressPolicy.ReplyBinding(7, "sms", 42, action),
+            CarrierIngressPolicy.replyBinding("inkpilot-reply://thread/7/sms/42/$action"))
+        assertEquals(CarrierIngressPolicy.ReplyBinding(7, "mms", 42, action),
+            CarrierIngressPolicy.replyBinding("inkpilot-reply://thread/7/mms/42/$action"))
+        assertNull(CarrierIngressPolicy.replyBinding("inkpilot-reply://thread/7/sms/0/$action"))
+        assertNull(CarrierIngressPolicy.replyBinding("inkpilot-reply://thread/7/other/42/$action"))
+        assertNull(CarrierIngressPolicy.replyBinding("inkpilot-reply://thread/7/sms/42"))
+        assertNull(CarrierIngressPolicy.replyBinding("inkpilot-reply://thread/7/sms/42/not-a-uuid"))
+        assertNull(CarrierIngressPolicy.replyBinding("https://thread/7/sms/42/$action"))
     }
 
     @Test fun respondViaMessageAcceptsOnlySupportedSchemeAndSingleRecipient() {

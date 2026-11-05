@@ -1,7 +1,11 @@
 package org.fossify.messages.inkpilot.runtime
 
+import java.util.UUID
+
 /** IDs from Android's providers and SIM manager are opaque, never list positions. */
 internal object CarrierIngressPolicy {
+    private const val REPLY_URI_PARTS = 7
+    private const val REPLY_ACTION_PART = 6
     fun nativeSource(providerId: Long, threadId: Long): String? =
         if (providerId > 0 && threadId > 0) "sms:$providerId" else null
 
@@ -21,15 +25,18 @@ internal object CarrierIngressPolicy {
         return id.toLongOrNull()?.takeIf { it > 0 }
     }
 
-    data class ReplyBinding(val threadId: Long, val origin: String, val messageId: Long)
+    data class ReplyBinding(val threadId: Long, val origin: String, val messageId: Long, val actionId: String)
 
     fun replyBinding(data: String?): ReplyBinding? {
         val parts = data?.split('/') ?: return null
-        if (parts.size != 6 || parts[0] != "inkpilot-reply:" || parts[2] != "thread") return null
+        if (parts.size != REPLY_URI_PARTS || parts[0] != "inkpilot-reply:" || parts[2] != "thread") return null
         val thread = parts[3].toLongOrNull()?.takeIf { it > 0 } ?: return null
         val origin = parts[4].takeIf { it == "sms" || it == "mms" } ?: return null
         val message = parts[5].toLongOrNull()?.takeIf { it > 0 } ?: return null
-        return ReplyBinding(thread, origin, message)
+        val actionId = parts[REPLY_ACTION_PART].takeIf { value ->
+            runCatching { UUID.fromString(value).toString() == value }.getOrDefault(false)
+        } ?: return null
+        return ReplyBinding(thread, origin, message, actionId)
     }
 
     fun respondRecipient(scheme: String?, recipient: String?): String? {

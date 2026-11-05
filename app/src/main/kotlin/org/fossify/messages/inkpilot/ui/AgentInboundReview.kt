@@ -14,7 +14,7 @@ internal class AgentInboundReview(private val activity: AppCompatActivity, priva
     fun open() {
         if (activity.appLockManager.isLocked()) return
         AlertDialog.Builder(activity).setTitle("SMS needing staff review")
-            .setItems(arrayOf("Filtered or undelivered arrivals", "Held direct replies")) { _, selected ->
+            .setItems(arrayOf("Filtered or undelivered arrivals", "Replies needing review")) { _, selected ->
                 if (selected == 0) filtered() else replies()
             }.setNegativeButton("Close", null).show()
     }
@@ -40,12 +40,22 @@ internal class AgentInboundReview(private val activity: AppCompatActivity, priva
         work.load({ DirectReplyPendingStore(activity).page(before) }) { page ->
             if (activity.appLockManager.isLocked()) return@load
             val rows = page.entries
-            if (rows.isEmpty()) { StudioUi.error(activity, "No more held replies."); return@load }
-            val dialog = AlertDialog.Builder(activity).setTitle("Held direct replies")
-                .setItems(rows.map { "${it.recipient} · thread ${it.threadId?.toString() ?: "unresolved"}" }.toTypedArray()) { _, index ->
+            if (rows.isEmpty()) { StudioUi.error(activity, "No more replies needing review."); return@load }
+            val dialog = AlertDialog.Builder(activity).setTitle("Replies needing review")
+                .setItems(rows.map { row ->
+                    val phase = if (row.phase == DirectReplyPendingStore.Phase.MAY_HAVE_SENT) {
+                        "MAY HAVE SENT"
+                    } else "HELD"
+                    "$phase · ${row.recipient} · thread ${row.threadId?.toString() ?: "unresolved"}"
+                }.toTypedArray()) { _, index ->
                     val row = rows[index]
-                    detail("Held reply: ${row.recipient}", row.body) {
-                        work.load({ DirectReplyPendingStore(activity).complete(row.id) }) { replies(before) }
+                    val warning = if (row.phase == DirectReplyPendingStore.Phase.MAY_HAVE_SENT) {
+                        "May have sent. Check SMS before sending again. InkPilot will not retry."
+                    } else {
+                        "Held before sending. Check the recipient and SIM before sending manually."
+                    }
+                    detail("Reply review: ${row.recipient}", row.body, warning) {
+                        work.load({ DirectReplyPendingStore(activity).dismiss(row.id) }) { replies(before) }
                     }
                 }.setNegativeButton("Close", null).setNeutralButton("Back") { _, _ -> open() }
             if (page.next != null) dialog.setPositiveButton("Older") { _, _ -> replies(page.next) }
@@ -53,15 +63,16 @@ internal class AgentInboundReview(private val activity: AppCompatActivity, priva
         }
     }
 
-    private fun detail(title: String, body: String, dismiss: () -> Unit) {
+    private fun detail(title: String, body: String, warning: String? = null, dismiss: () -> Unit) {
         if (activity.appLockManager.isLocked()) return
-        AlertDialog.Builder(activity).setTitle(title).setMessage(body)
+        val message = if (warning == null) body else "$warning\n\n$body"
+        AlertDialog.Builder(activity).setTitle(title).setMessage(message)
             .setPositiveButton("Copy text") { _, _ ->
                 (activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
                     .setPrimaryClip(ClipData.newPlainText("SMS needing review", body))
             }.setNeutralButton("Dismiss record") { _, _ ->
                 AlertDialog.Builder(activity).setTitle("Remove this review record?")
-                    .setMessage("This removes the private review copy. It does not send or delete a native SMS.")
+                    .setMessage("Removes this review copy. Check SMS history first. This does not affect carrier SMS.")
                     .setPositiveButton("Remove") { _, _ -> dismiss() }
                     .setNegativeButton("Keep", null).show()
             }.setNegativeButton("Close", null).show()

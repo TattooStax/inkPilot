@@ -62,7 +62,7 @@ internal class AgentPanel(
                 work.load({ settings.enabled = checked; AgentRuntime.runPending(activity.applicationContext) }) { refresh() }
             }
         }
-        body.addView(StudioUi.button(activity, "Review undelivered SMS and held replies") {
+        body.addView(StudioUi.button(activity, "Review undelivered SMS and uncertain replies") {
             AgentInboundReview(activity, work).open()
         })
         body.addView(StudioUi.button(activity, "Refresh status", refresh))

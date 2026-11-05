@@ -95,36 +95,10 @@ class NotificationHelper(private val context: Context) {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-        var replyAction: NotificationCompat.Action? = null
-        val isNoReplySms = isShortCodeWithLetters(address)
-        if (!isNoReplySms) {
-            val replyLabel = context.getString(R.string.reply)
-            val remoteInput = RemoteInput.Builder(REPLY)
-                .setLabel(replyLabel)
-                .build()
-
-            val replyIntent = Intent(context, DirectReplyReceiver::class.java).apply {
-                putExtra(THREAD_ID, threadId)
-                putExtra(THREAD_NUMBER, address)
-                putExtra(DirectReplyReceiver.SUBSCRIPTION_ID, subscriptionId ?: -1)
-                data = android.net.Uri.parse("inkpilot-reply://thread/$threadId/${if (isMms) "mms" else "sms"}/$messageId")
-            }
-
-            val replyPendingIntent =
-                PendingIntent.getBroadcast(
-                    context.applicationContext,
-                    notificationId,
-                    replyIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-                )
-            replyAction = NotificationCompat.Action.Builder(
-                R.drawable.ic_send_vector,
-                replyLabel,
-                replyPendingIntent
-            )
-                .addRemoteInput(remoteInput)
-                .build()
-        }
+        val replyAction = createReplyAction(
+            messageId, isMms, address, threadId, subscriptionId,
+        )
+        val isNoReplySms = replyAction == null
 
         val largeIcon = bitmap ?: if (sender != null) {
             SimpleContactsHelper(context).getContactLetterIcon(sender)
@@ -192,6 +166,37 @@ class NotificationHelper(private val context: Context) {
                 context.shortcutHelper.reportReceiveMessageUsage(threadId)
             }
         }
+    }
+
+    @SuppressLint("NewApi")
+    private fun createReplyAction(
+        messageId: Long,
+        isMms: Boolean,
+        address: String,
+        threadId: Long,
+        subscriptionId: Int?,
+    ): NotificationCompat.Action? {
+        if (isShortCodeWithLetters(address)) return null
+        val replyLabel = context.getString(R.string.reply)
+        val remoteInput = RemoteInput.Builder(REPLY).setLabel(replyLabel).build()
+        val actionId = java.util.UUID.randomUUID().toString()
+        val origin = if (isMms) "mms" else "sms"
+        val replyIntent = Intent(context, DirectReplyReceiver::class.java).apply {
+            putExtra(THREAD_ID, threadId)
+            putExtra(THREAD_NUMBER, address)
+            putExtra(DirectReplyReceiver.SUBSCRIPTION_ID, subscriptionId ?: -1)
+            data = Uri.parse("inkpilot-reply://thread/$threadId/$origin/$messageId/$actionId")
+        }
+        val pendingIntent = PendingIntent.getBroadcast(
+            context.applicationContext,
+            threadId.hashCode(),
+            replyIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE or
+                PendingIntent.FLAG_ONE_SHOT,
+        )
+        return NotificationCompat.Action.Builder(
+            R.drawable.ic_send_vector, replyLabel, pendingIntent,
+        ).addRemoteInput(remoteInput).build()
     }
 
     @SuppressLint("NewApi")
