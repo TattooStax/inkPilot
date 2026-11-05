@@ -72,7 +72,7 @@ adb shell cmd role get-role-holders --user 0 android.app.role.SMS | tr -d '\r' |
 for permission in READ_SMS SEND_SMS RECEIVE_SMS READ_CONTACTS READ_PHONE_STATE POST_NOTIFICATIONS; do
   adb shell pm grant "$package" "android.permission.$permission"
 done
-
+scripts/inkpilot-sms-role-preflight.sh emulator-5554 "$package"
 # First-launch preservation requires a pristine app/provider and runs first in
 # the independent model-free baseline job. Never include it in this broad suite.
 timeout 600 adb shell "am instrument -w -r -e package org.fossify.messages.inkpilot.data -e notClass org.fossify.messages.inkpilot.data.LegacyFirstLaunchTest $runner" \
