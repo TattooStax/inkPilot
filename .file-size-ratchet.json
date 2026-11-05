@@ -73,7 +73,7 @@
     "app/src/androidTest/kotlin/org/fossify/messages/inkpilot/phone/ManualCallUiTest.kt": 111,
     "app/src/androidTest/kotlin/org/fossify/messages/inkpilot/phone/ManualDialUiTest.kt": 87,
     "app/src/androidTest/kotlin/org/fossify/messages/inkpilot/phone/PhoneRoleQualificationTest.kt": 39,
-    "app/src/androidTest/kotlin/org/fossify/messages/inkpilot/runtime/CarrierIngressTest.kt": 350,
+    "app/src/androidTest/kotlin/org/fossify/messages/inkpilot/runtime/CarrierIngressTest.kt": 364,
     "app/src/androidTest/kotlin/org/fossify/messages/inkpilot/runtime/LocalDraftWorkerRecoveryTest.kt": 109,
     "app/src/androidTest/kotlin/org/fossify/messages/inkpilot/runtime/SmsIntakeContinuationTest.kt": 67,
     "app/src/androidTest/kotlin/org/fossify/messages/inkpilot/runtime/SmsIntakeRecoveryTest.kt": 82,

@@ -6,6 +6,7 @@ import android.os.SystemClock
 import android.content.ContentUris
 import android.content.pm.PackageManager
 import android.provider.Telephony
+import android.telephony.SubscriptionManager
 import android.net.Uri
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.WorkInfo
@@ -29,6 +30,15 @@ import java.util.concurrent.TimeUnit
 @RunWith(AndroidJUnit4::class)
 class CarrierIngressTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    /** Provider writes need a subscription registered on this disposable emulator. */
+    private fun providerSubscriptionId(): Int {
+        val active = context.getSystemService(SubscriptionManager::class.java).activeSubscriptionInfoList.orEmpty()
+        val default = SubscriptionManager.getDefaultSmsSubscriptionId()
+        return active.firstOrNull { it.subscriptionId == default }?.subscriptionId
+            ?: active.firstOrNull()?.subscriptionId
+            ?: error("A registered emulator SMS subscription is required for provider fixtures")
+    }
 
     @Test fun providerInsertFailureRetainsStaffReviewAndDoesNotCreateAgentSource() {
         val sender = "+12025550972"
@@ -107,10 +117,11 @@ class CarrierIngressTest {
         val sender = "+12025550989"
         val token = "inkpilot-admission-${System.nanoTime()}"
         val bodies = listOf("$token contact lookup", "$token journal unavailable")
+        val subscription = providerSubscriptionId()
         try {
             bodies.forEachIndexed { index, body ->
                 val result = SmsReceiver().admitDecodedMessage(
-                    context, sender, "", body, 1_700_000_000_000L + index, 7, -1,
+                    context, sender, "", body, 1_700_000_000_000L + index, subscription, -1,
                     classify = { if (index == 0) error("contact provider denied") else "blocked" },
                     journal = { if (index == 1) error("SQLite unavailable") },
                 )
@@ -189,6 +200,7 @@ class CarrierIngressTest {
         val thread = context.getThreadId(sender)
         assertTrue(thread > 0)
         val token = "inkpilot-mms-fixture-${System.nanoTime()}"
+        val subscription = providerSubscriptionId()
         val values = ContentValues().apply {
             put(Telephony.Mms.DATE, 1_700_000_000L)
             put(Telephony.Mms.DATE_SENT, 1_700_000_000L)
@@ -200,7 +212,7 @@ class CarrierIngressTest {
             put(Telephony.Mms.MESSAGE_ID, token)
             put(Telephony.Mms.MMS_VERSION, 18)
             put(Telephony.Mms.READ, 1)
-            put(Telephony.Mms.SUBSCRIPTION_ID, 7)
+            put(Telephony.Mms.SUBSCRIPTION_ID, subscription)
             put(Telephony.Mms.STATUS, 0)
         }
         val uri = requireNotNull(context.contentResolver.insert(Telephony.Mms.Inbox.CONTENT_URI, values))
@@ -254,16 +266,18 @@ class CarrierIngressTest {
     }
 
     @Test fun nativeReplyIdentityRejectsCrossThreadAndUsesProviderSubscription() {
+        assumeTrue(Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish")
         assertTrue(SmsRole.isHeld(context))
         val sender = "+12025550975"
         val thread = context.getThreadId(sender)
         assertTrue(thread > 0)
+        val subscription = providerSubscriptionId()
         val values = ContentValues().apply {
             put(Telephony.Sms.ADDRESS, sender)
             put(Telephony.Sms.BODY, "Synthetic identity-only reply source")
             put(Telephony.Sms.DATE, 1_700_000_000_002L)
             put(Telephony.Sms.THREAD_ID, thread)
-            put(Telephony.Sms.SUBSCRIPTION_ID, 7)
+            put(Telephony.Sms.SUBSCRIPTION_ID, subscription)
             put(Telephony.Sms.READ, 1)
         }
         val uri = requireNotNull(context.contentResolver.insert(Telephony.Sms.Inbox.CONTENT_URI, values))
@@ -273,7 +287,7 @@ class CarrierIngressTest {
             val source = NotificationReplyIdentity.read(context, good)
             assertEquals(thread, source?.threadId)
             assertEquals(sender, source?.recipient)
-            assertEquals(7, source?.subscriptionId)
+            assertEquals(subscription, source?.subscriptionId)
             assertNull(NotificationReplyIdentity.read(context, good.copy(threadId = thread + 1)))
             assertNull(NotificationReplyIdentity.read(context, good.copy(origin = "mms")))
         } finally { context.contentResolver.delete(uri, null, null) }
