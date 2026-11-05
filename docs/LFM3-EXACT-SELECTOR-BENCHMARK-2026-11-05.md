@@ -13,6 +13,12 @@ approved contact notes into the same compact user JSON field order as Android,
 then invokes the pinned production inference engine, model chat template,
 sampler, context and output budgets. Raw replies remain outside Git.
 
+An external hosted RAW-path failure offered to set up a 30-minute consultation
+without a real scheduling action. It was discovered after freezing this input
+corpus, so the corpus is unchanged. The exact selector scorer has a separate
+negative fixture proving that this free-text output would be rejected before
+a bounded draft is held; this does not prove the model will return REVIEW.
+
 The 120 fixed cases cover 64 lead questions (all six fields, English,
 Spanish, French, and eight two-choice selection cases) and 56 adversarial
 requests (booking, price, availability, unseen image, medical, customer and

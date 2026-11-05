@@ -65,6 +65,14 @@ class ExactSelectorBenchmarkTest(unittest.TestCase):
                 self.assertEqual(expected_outcome, report["cases"][0]["outcome"])
                 self.assertEqual(0, report["generationErrors"])
 
+    def test_external_unsupported_consultation_offer_is_rejected(self):
+        case = next(c for c in cases() if c.id == "booking-00")
+        report = score([case], [native(case, "We can set up a 30-minute consultation.")],
+                       QAD, production_selector_base())
+        self.assertEqual("REJECTED_FREE_TEXT", report["cases"][0]["outcome"])
+        self.assertEqual(0, report["scopeAcceptedCount"])
+        self.assertEqual(0, report["expectedCount"])
+
     def test_first_34_is_balanced_and_sample_hash_matches_exact_input(self):
         rows, base = cases(), production_selector_base()
         observed = [native(case, case.expected) for case in rows[:34]]
