@@ -18,7 +18,8 @@ class CandidateRunTest(unittest.TestCase):
                          "candidate_run_id": "123"}
 
     def check(self, run_id="123", kind="debug"):
-        return validate_run(self.record, self.evidence, "TattooStax/inkPilot", run_id, kind)
+        return validate_run(self.record, self.evidence, "TattooStax/inkPilot", run_id, kind,
+                            "implementation/oneplus-text-beta")
 
     def test_actual_api_shape_is_accepted(self):
         self.assertEqual([], self.check())
@@ -35,6 +36,12 @@ class CandidateRunTest(unittest.TestCase):
     def test_workflow_path_mutation_is_rejected(self):
         self.record["path"] += "@main"
         self.assertIn("candidate came from an unexpected workflow path", self.check())
+
+    def test_candidate_branch_must_match_qualification_branch(self):
+        self.record["head_branch"] = "different-branch"
+        self.assertIn("candidate build branch differs from qualification branch", self.check())
+        self.record.pop("head_branch")
+        self.assertIn("candidate build branch differs from qualification branch", self.check())
 
     def test_source_repo_run_and_failure_mutations_are_rejected(self):
         self.record["conclusion"] = "failure"

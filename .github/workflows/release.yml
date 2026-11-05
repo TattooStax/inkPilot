@@ -57,7 +57,7 @@ jobs:
         run: |
           [[ "$CANDIDATE_RUN_ID" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CANDIDATE_RUN_ID" > "$RUNNER_TEMP/inkpilot-candidate-run.json"
-          head_sha=$(python3 scripts/check_candidate_run.py "$RUNNER_TEMP/inkpilot-candidate-run.json" docs/RELEASE-EVIDENCE.json "$GITHUB_REPOSITORY" "$CANDIDATE_RUN_ID" "$CANDIDATE_KIND")
+          head_sha=$(python3 scripts/check_candidate_run.py "$RUNNER_TEMP/inkpilot-candidate-run.json" docs/RELEASE-EVIDENCE.json "$GITHUB_REPOSITORY" "$CANDIDATE_RUN_ID" "$CANDIDATE_KIND" "$GITHUB_REF_NAME")
           git cat-file -e "$head_sha^{commit}"
           git merge-base --is-ancestor "$head_sha" "$GITHUB_SHA"
           while IFS= read -r changed; do

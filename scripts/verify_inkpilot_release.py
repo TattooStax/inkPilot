@@ -83,6 +83,7 @@ def check_source(root: Path = ROOT) -> list[str]:
             "secrets.INKPILOT_BETA_KEY_ALIAS", "secrets.INKPILOT_BETA_KEY_PASSWORD",
             "secrets.INKPILOT_BETA_STORE_PASSWORD", "secrets.INKPILOT_BETA_CERT_SHA256",
             "SIGNING_STORE_FILE", "base64 --decode", "test ! -e keystore.properties",
+            "docs/BETA-SIGNING-CERT.sha256", 'test "$pinned_cert"',
             ":app:assembleFossRelease", ":app:lintFossRelease",
             "check-detekt-debt.py", "verify_sms_role_qualification.py",
             "inspect_signed_apk", '"app.inkpilot.android"',
@@ -187,6 +188,13 @@ def check_beta(root: Path = ROOT, apk: Path | None = None,
     if not isinstance(expected_cert, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_cert):
         errors.append("reviewed APK signing certificate is missing")
         expected_cert = ""
+    if kind == "release":
+        try:
+            pinned_cert = (root / "docs/BETA-SIGNING-CERT.sha256").read_text(encoding="ascii")
+        except (OSError, UnicodeError):
+            pinned_cert = ""
+        if not re.fullmatch(r"[0-9a-f]{64}\n", pinned_cert) or pinned_cert[:-1] != expected_cert:
+            errors.append("canonical beta signing certificate differs from reviewed public pin")
     gates = evidence.get("gates", {})
     for name in REQUIRED:
         item = gates.get(name, {})

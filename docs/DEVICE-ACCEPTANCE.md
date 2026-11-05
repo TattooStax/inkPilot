@@ -75,7 +75,8 @@ Use the intended studio phone and a separate receiving phone. For a fresh
 side-by-side canonical candidate, configure a protected
 `inkpilot-beta-signing` environment with required reviewers, restricted
 candidate branches and the five signing secrets listed in
-`RELEASE-PRIVACY.md`. Dispatch `inkPilot signed canonical beta build`, then
+`RELEASE-PRIVACY.md`. Commit the public certificate digest file on that
+branch before dispatch. Dispatch `inkPilot signed canonical beta build`, then
 download its `inkPilot-foss-release-beta` artifact. It must be signed by the
 durable key and have package `app.inkpilot.android`. The existing manual
 `inkPilot build` workflow remains an option for a compatible debug install;

@@ -122,6 +122,13 @@ class ReleaseVerifierTest(unittest.TestCase):
         # A new canonical package is side by side with the installed debug package.
         evidence["candidate_kind"] = "release"
         (self.root / "docs/RELEASE-EVIDENCE.json").write_text(json.dumps(evidence))
+        self.assertIn("canonical beta signing certificate differs from reviewed public pin",
+                      check_beta(self.root, apk, signer, inspector, "123"))
+        pin = self.root / "docs/BETA-SIGNING-CERT.sha256"
+        pin.write_text("c" * 64 + "\n")
+        self.assertIn("canonical beta signing certificate differs from reviewed public pin",
+                      check_beta(self.root, apk, signer, inspector, "123"))
+        pin.write_text("b" * 64 + "\n")
         self.assertIn("APK package differs", "\n".join(check_beta(self.root, apk, signer, inspector, "123")))
         inspector.write_text("#!/bin/sh\necho \"package: name='app.inkpilot.android'\"\n")
         self.assertEqual([], check_beta(self.root, apk, signer, inspector, "123"))

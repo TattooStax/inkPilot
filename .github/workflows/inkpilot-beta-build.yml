@@ -16,9 +16,13 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Verify standalone source and tests
+        shell: bash
         run: |
           test "$GITHUB_EVENT_NAME" = workflow_dispatch
           test ! -e keystore.properties
+          test "$(wc -l < docs/BETA-SIGNING-CERT.sha256)" -eq 1
+          pinned_cert=$(cat docs/BETA-SIGNING-CERT.sha256)
+          [[ "$pinned_cert" =~ ^[0-9a-f]{64}$ ]]
           python3 scripts/verify_app_identity.py
           python3 scripts/verify_inkpilot_release.py --source
           python3 -m unittest discover -s scripts/tests -p "test_*.py"
@@ -65,6 +69,10 @@ jobs:
         run: |
           set -euo pipefail
           : "${INKPILOT_BETA_CERT_SHA256:?Missing pinned beta certificate digest}"
+          test "$(wc -l < docs/BETA-SIGNING-CERT.sha256)" -eq 1
+          pinned_cert=$(cat docs/BETA-SIGNING-CERT.sha256)
+          [[ "$pinned_cert" =~ ^[0-9a-f]{64}$ ]]
+          test "$pinned_cert" = "${INKPILOT_BETA_CERT_SHA256,,}"
           shopt -s nullglob
           apks=(app/build/outputs/apk/foss/release/*.apk)
           manifests=(app/build/intermediates/merged_manifests/fossRelease/*/AndroidManifest.xml)
@@ -74,7 +82,7 @@ jobs:
           mapfile -t inspectors < <(find "$ANDROID_HOME/build-tools" -type f -name aapt -executable | sort -V)
           test "${#signers[@]}" -gt 0
           test "${#inspectors[@]}" -gt 0
-          python3 - "${apks[0]}" "${INKPILOT_BETA_CERT_SHA256,,}" "${signers[-1]}" "${inspectors[-1]}" <<'PY'
+          python3 - "${apks[0]}" "$pinned_cert" "${signers[-1]}" "${inspectors[-1]}" <<'PY'
           import re
           import sys
           from pathlib import Path
