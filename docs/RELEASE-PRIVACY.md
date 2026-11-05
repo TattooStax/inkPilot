@@ -8,16 +8,31 @@ build run ID and source SHA in `RELEASE-EVIDENCE.json`. A reviewer must inspect
 redacted proof for every gate before marking it passed. Each gate has its own
 `docs/release-evidence/<gate>.md` file with an `APK SHA-256: <digest>` line.
 
-The manual internal beta qualification workflow accepts that build run ID,
-requires a successful same-repository `workflow_dispatch` run, and downloads
-its artifact. It rejects source changes after the candidate build except the
+The manual `inkPilot signed canonical beta build` workflow can instead
+produce a minified `app.inkpilot.android` APK with a durable studio-controlled
+signing key. It runs only by dispatch, using the protected
+`inkpilot-beta-signing` GitHub environment. Configure five environment
+secrets there: `INKPILOT_BETA_KEYSTORE_BASE64` (base64 of the binary keystore),
+`INKPILOT_BETA_KEY_ALIAS`, `INKPILOT_BETA_KEY_PASSWORD`,
+`INKPILOT_BETA_STORE_PASSWORD`, and `INKPILOT_BETA_CERT_SHA256` (the expected
+lowercase certificate digest). Store and back up the original keystore
+outside the repository; losing it prevents future in-place upgrades. The
+workflow writes it to a private runner temp file for the build, removes it
+afterward, verifies the package, certificate and SMS role, then uploads only
+the signed APK. Missing or changed secrets fail the build.
+
+The manual internal beta qualification workflow accepts the run ID and
+`candidate_kind` (`debug` or `release`), requires a successful same-repository
+`workflow_dispatch` run from the matching build workflow, and downloads its
+exact artifact. It rejects source changes after the candidate build except the
 evidence manifest and gate proof files. It validates the downloaded APK's
-signature, certificate, `app.inkpilot.android.debug` package and SHA-256 against
-the physical evidence. A separate unsigned minified release build provides
-lint/code-quality evidence; its bytes are **never** treated as the installed
-APK. No public publishing lane or signing credentials are configured in this
-qualification workflow. `--release` stays red until a separately signed public
-candidate and distribution process are implemented and physically tested.
+signature, certificate, correct package and SHA-256 against the physical
+evidence. The debug candidate remains available for compatible existing
+debug installs. A separate unsigned minified release build checks source
+quality; its bytes are **never** treated as the installed candidate. No public
+publishing lane or signing credentials are configured in the qualification
+workflow. `--release` stays red until a separately qualified public
+distribution process exists.
 
 Evidence paths and statuses remain human attestations, not cryptographic proof
 that carrier testing, accessibility review or privacy inspection occurred.
