@@ -14,17 +14,29 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import org.fossify.messages.inkpilot.ui.StudioUi
 
-/** Default-dialer incoming UI needs visible notifications; full-screen improves the lock-screen call UI. */
+/** The manual incoming-call UI needs visible notifications and full-screen access on locked devices. */
 internal object PhoneCallAlerts {
     const val CHANNEL = "manual_calls"
     private const val POST_REQUEST = 722
+    private const val PREFS = "phone_alerts"
+    private const val POST_ATTEMPTED = "post_attempted"
 
-    enum class Block(val guidance: String, val action: String, val stopsRole: Boolean) {
-        POST("Allow notifications before choosing inkPilot as Phone app.", "Allow phone notifications", true),
-        APP("Enable inkPilot notifications to see incoming calls.", "Open notification settings", true),
-        CHANNEL("Set the Phone calls notification channel to high importance.", "Open call alert settings", true),
-        FULL_SCREEN("Full-screen call alerts are off. Enable them for the full lock-screen call screen.",
-            "Open full-screen alert settings", false),
+    internal enum class PostRoute { REQUEST, SETTINGS }
+
+    /** A second attempt should open Settings, including when Android no longer shows a permission dialog. */
+    internal fun nextPostRoute(context: Context): PostRoute {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(POST_ATTEMPTED, false)) return PostRoute.SETTINGS
+        prefs.edit().putBoolean(POST_ATTEMPTED, true).apply()
+        return PostRoute.REQUEST
+    }
+
+    enum class Block(val guidance: String, val action: String) {
+        POST("Allow notifications so inkPilot can show incoming calls.", "Allow phone notifications"),
+        APP("Enable inkPilot notifications to see incoming calls.", "Open notification settings"),
+        CHANNEL("Set the Phone calls notification channel to high importance.", "Open call alert settings"),
+        FULL_SCREEN("Enable full-screen call alerts for incoming calls on the lock screen.",
+            "Open full-screen alert settings"),
     }
 
     fun createChannel(manager: NotificationManager) {
@@ -52,10 +64,9 @@ internal object PhoneCallAlerts {
             Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || manager.canUseFullScreenIntent())
     }
 
-    /** Missing full-screen permission is advisory: Android can still show a heads-up call alert. */
+    /** The notification has no lock-screen call actions, so do not take the role without full-screen access. */
     fun ensure(activity: Activity): Boolean {
         val block = blocker(activity) ?: return true
-        if (!block.stopsRole) return true
         address(activity, block)
         return false
     }
@@ -67,8 +78,12 @@ internal object PhoneCallAlerts {
 
     private fun address(activity: Activity, block: Block) {
         when (block) {
-            Block.POST -> ActivityCompat.requestPermissions(activity,
-                arrayOf(Manifest.permission.POST_NOTIFICATIONS), POST_REQUEST)
+            Block.POST -> when (nextPostRoute(activity)) {
+                PostRoute.REQUEST -> ActivityCompat.requestPermissions(activity,
+                    arrayOf(Manifest.permission.POST_NOTIFICATIONS), POST_REQUEST)
+                PostRoute.SETTINGS -> openSettings(activity, block, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName))
+            }
             Block.APP -> openSettings(activity, block, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, activity.packageName))
             Block.CHANNEL -> openSettings(activity, block, Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
