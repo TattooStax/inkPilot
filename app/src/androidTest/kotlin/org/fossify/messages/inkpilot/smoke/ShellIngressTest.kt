@@ -77,14 +77,23 @@ class ShellIngressTest {
         assertNotEquals(compose.composerId, legacy.composerId)
     }
 
-    @Test fun oldExplicitComponentsResolveOnlyToNonvisualShim() {
+    @Test fun oldExplicitComponentsResolveToSecureIngressTargets() {
         val packageManager = context.packageManager
-        listOf(MainActivity::class.java, ThreadActivity::class.java, NewConversationActivity::class.java,
-            SettingsActivity::class.java, ArchivedConversationsActivity::class.java,
-            RecycleBinConversationsActivity::class.java, ConversationDetailsActivity::class.java).forEach { old ->
+        val aliases = listOf(
+            MainActivity::class.java to CompatibilityIngressActivity::class.java,
+            ThreadActivity::class.java to CompatibilityIngressActivity::class.java,
+            NewConversationActivity::class.java to CompatibilityIngressActivity::class.java,
+            SettingsActivity::class.java to SettingsIngressActivity::class.java,
+            ArchivedConversationsActivity::class.java to ArchiveIngressActivity::class.java,
+            RecycleBinConversationsActivity::class.java to RecycleIngressActivity::class.java,
+            ConversationDetailsActivity::class.java to DetailsIngressActivity::class.java,
+            VCardViewerActivity::class.java to VCardIngressActivity::class.java,
+        )
+        aliases.forEach { (old, target) ->
             @Suppress("DEPRECATION")
             val info = packageManager.getActivityInfo(ComponentName(context, old), 0)
-            assertEquals(CompatibilityIngressActivity::class.java.name, info.targetActivity)
+            assertEquals(target.name, info.targetActivity)
+            assertTrue(CompatibilityIngressActivity::class.java.isAssignableFrom(target))
         }
         assertEquals(StudioRoute.Thread(47), ExternalRouteParser.parse(Intent(context, ThreadActivity::class.java).putExtra(THREAD_ID, 47L)))
         assertEquals(StudioRoute.Auxiliary("archive"), ExternalRouteParser.parse(Intent(context, ArchivedConversationsActivity::class.java)))
