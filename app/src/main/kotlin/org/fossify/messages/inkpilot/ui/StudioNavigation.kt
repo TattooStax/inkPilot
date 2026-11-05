@@ -9,12 +9,12 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import org.fossify.messages.R
 
-internal enum class StudioTab(val label: String, val viewId: Int, val icon: Int) {
-    SMS("SMS", R.id.inkpilot_tab_sms, R.drawable.inkpilot_nav_sms),
-    PHONE("Phone", R.id.inkpilot_tab_phone, R.drawable.inkpilot_nav_phone),
-    CONTACTS("Contacts", R.id.inkpilot_tab_contacts, R.drawable.inkpilot_nav_contacts),
-    STUDIO("Studio", R.id.inkpilot_tab_studio, R.drawable.inkpilot_nav_studio),
-    CALENDAR("Calendar", R.id.inkpilot_tab_calendar, R.drawable.inkpilot_nav_calendar),
+internal enum class StudioTab(val label: String, val viewId: Int, val icon: Int, val widthWeight: Float) {
+    SMS("SMS", R.id.inkpilot_tab_sms, R.drawable.inkpilot_nav_sms, 0.75f),
+    PHONE("Phone", R.id.inkpilot_tab_phone, R.drawable.inkpilot_nav_phone, 0.90f),
+    CONTACTS("Contacts", R.id.inkpilot_tab_contacts, R.drawable.inkpilot_nav_contacts, 1.20f),
+    STUDIO("Studio", R.id.inkpilot_tab_studio, R.drawable.inkpilot_nav_studio, 0.95f),
+    CALENDAR("Calendar", R.id.inkpilot_tab_calendar, R.drawable.inkpilot_nav_calendar, 1.20f),
 }
 
 internal fun navigation(activity: Activity, selected: StudioTab?,
@@ -44,7 +44,8 @@ internal fun navigation(activity: Activity, selected: StudioTab?,
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             })
             setOnClickListener { choose(tab) }
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        // At 320dp, SMS still has a 48dp target; longer names get room at 1.5x text.
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, tab.widthWeight))
     }
 }
 

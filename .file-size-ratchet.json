@@ -285,7 +285,7 @@
     "app/src/main/kotlin/org/fossify/messages/inkpilot/ui/StudioCanvasRendering.kt": 82,
     "app/src/main/kotlin/org/fossify/messages/inkpilot/ui/StudioCanvasState.kt": 44,
     "app/src/main/kotlin/org/fossify/messages/inkpilot/ui/StudioHomeActivity.kt": 352,
-    "app/src/main/kotlin/org/fossify/messages/inkpilot/ui/StudioNavigation.kt": 73,
+    "app/src/main/kotlin/org/fossify/messages/inkpilot/ui/StudioNavigation.kt": 74,
     "app/src/main/kotlin/org/fossify/messages/inkpilot/ui/StudioNavigator.kt": 62,
     "app/src/main/kotlin/org/fossify/messages/inkpilot/ui/StudioPagedList.kt": 78,
     "app/src/main/kotlin/org/fossify/messages/inkpilot/ui/StudioRoute.kt": 97,
