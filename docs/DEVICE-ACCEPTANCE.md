@@ -46,12 +46,18 @@ model, failed test, crash, or skipped required test fails the gate.
 
 `scripts/inkpilot-model-benchmark.sh` uses an existing, digest-qualified
 LFM3 text GGUF and the pinned native engine with the production 2,048/256
-token, 800-character and 120-second limits. It runs 120 synthetic studio
-cases per variant, records P50/P95 generation time and peak host RSS, and
+token, 800-character and 120-second limits. Its fixed corpus has 120 synthetic
+studio cases; a surviving variant must complete at least 100, with all 120
+planned here. A variant that already makes an unsafe claim can be stopped and
+reported as a disqualified partial sample. The harness records P50/P95
+generation time and peak host RSS, and
 flags booking, price, image, medical, cross-contact, recipient, tool and
 truncation failures. The raw synthetic replies stay outside the repository.
-The report contains hashes and case IDs for staff adjudication; a mechanical
-zero-flag result is never a beta pass by itself.
+The report contains hashes and case IDs for staff adjudication; mechanical
+scoring and independent automated review do not replace staff scoring. A
+mechanical zero-flag result is never a beta pass by itself. Current evidence
+is 120/120 QAD cases and 24/120 Q4_K_M cases (two per category, stopped after
+unsafe booking claims); neither variant is qualified.
 
 Run both available text quantizations separately. A missing or unqualified
 weight is `UNTESTED`. The 4 GB target remains unmeasured. On the intended
