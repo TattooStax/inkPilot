@@ -7,6 +7,7 @@ import org.fossify.messages.extensions.messagesDB
 import org.fossify.messages.helpers.SmsRole
 import org.fossify.messages.helpers.refreshMessages
 import org.fossify.messages.models.Message
+import org.fossify.messages.models.Attachment
 import org.fossify.messages.inkpilot.runtime.AgentSettings
 
 /** Manual "send now" claims the current row regardless of its scheduled date. */
@@ -36,12 +37,7 @@ private fun Context.dispatchScheduledPrepared(snapshot: Message, requireDue: Boo
             }
             val addresses = current.participants.getAddresses().distinct()
             val attachments = current.attachment?.attachments.orEmpty()
-            val problem = if (!current.isMMS && addresses.size != 1) SMS_GROUP_REFUSAL else
-                scheduledPreflight(current.subscriptionId, addresses.isNotEmpty(), SmsRole.isHeld(this)) {
-                    attachments.all { attachment -> runCatching {
-                        contentResolver.openInputStream(attachment.getUri())?.use { it.read(); true } == true
-                    }.getOrDefault(false) }
-                }
+            val problem = scheduledDispatchProblem(current, addresses.size, attachments)
             if (problem != null) {
                 rejection = problem
                 return@claimPrepared null
@@ -92,3 +88,13 @@ private fun repairFutureAlarm(current: Message, key: MessageKey, journal: Schedu
         false
     },
 )
+
+private fun Context.scheduledDispatchProblem(current: Message, recipientCount: Int,
+    attachments: List<Attachment>): String? {
+    if (!current.isMMS && recipientCount != 1) return SMS_GROUP_REFUSAL
+    return scheduledPreflight(current.subscriptionId, recipientCount > 0, SmsRole.isHeld(this)) {
+        attachments.all { attachment -> runCatching {
+            contentResolver.openInputStream(attachment.getUri())?.use { it.read(); true } == true
+        }.getOrDefault(false) }
+    }
+}
