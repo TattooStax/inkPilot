@@ -33,4 +33,5 @@ scripts/run-inkpilot-test-class.sh "$serial" org.fossify.messages.inkpilot.studi
 scripts/run-inkpilot-test-class.sh "$serial" org.fossify.messages.inkpilot.data.StudioProposalTest
 scripts/run-inkpilot-test-class.sh "$serial" org.fossify.messages.inkpilot.smoke.ModelQualificationTest
 scripts/run-inkpilot-test-class.sh "$serial" org.fossify.messages.inkpilot.smoke.OneShellAcceptanceTest
+scripts/run-inkpilot-test-class.sh "$serial" org.fossify.messages.inkpilot.phone.PhoneRoleQualificationTest
 scripts/run-inkpilot-test-class.sh "$serial" org.fossify.messages.transport.BridgeHistoryTest
