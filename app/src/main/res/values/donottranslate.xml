@@ -1,7 +1,7 @@
 <resources>
-    <string name="package_name" translatable="false">app.inkpilot.android</string>
-    <string name="app_name" translatable="false">inkPilot</string>
-    <string name="app_launcher_name" translatable="false">inkPilot</string>
+    <string name="package_name" translatable="false">app.inkpilot.android.preview</string>
+    <string name="app_name" translatable="false">inkPilot Preview</string>
+    <string name="app_launcher_name" translatable="false">inkPilot Preview</string>
 
     <string name="mms_file_size_limit_100kb">100KB</string>
     <string name="mms_file_size_limit_200kb">200KB</string>
